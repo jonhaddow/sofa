@@ -204,7 +204,7 @@
 	}
 	header {
 		display: grid;
-		grid-template-columns: 120px 1fr;
+		grid-template-columns: 120px minmax(0, 1fr);
 		gap: 16px;
 		align-items: end;
 	}
@@ -220,6 +220,8 @@
 	}
 	h1 {
 		font-size: 38px;
+		overflow-wrap: break-word;
+		hyphens: auto;
 	}
 	.facts,
 	.genres {

@@ -212,7 +212,7 @@ const BOOKS: (RawHardcoverBook & { isbn13?: string })[] = [
 	},
 	{
 		id: 5003,
-		title: 'Winter Notes',
+		title: 'Winter Notes: Essays on Coastal Weather, Walking, and Superintelligence',
 		slug: 'winter-notes',
 		description: 'Essays on walking, coastal weather and small Northern towns.',
 		pages: 196,

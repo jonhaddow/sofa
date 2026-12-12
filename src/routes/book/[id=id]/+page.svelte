@@ -13,6 +13,10 @@
 	let pending = $state<BookStatus | null | undefined>();
 	const status = $derived(pending === undefined ? data.status : pending);
 
+	const colon = $derived(b.name.indexOf(': '));
+	const mainTitle = $derived(colon > 0 ? b.name.slice(0, colon) : b.name);
+	const subtitle = $derived(colon > 0 ? b.name.slice(colon + 2) : null);
+
 	const facts = $derived([b.year, b.pages ? `${b.pages} pages` : null].filter(Boolean));
 	const stars = (n: number) => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
 </script>
@@ -44,7 +48,8 @@
 	<header>
 		<div class="poster"><Poster path={b.cover} name={b.name} width="w342" /></div>
 		<div class="heading">
-			<h1>{b.name}</h1>
+			<h1>{mainTitle}</h1>
+			{#if subtitle}<p class="subtitle">{subtitle}</p>{/if}
 			{#if b.author}<p class="author">{b.author}</p>{/if}
 			{#if facts.length}<p class="muted facts">{facts.join(' · ')}</p>{/if}
 			{#if b.genres.length}<p class="muted genres">{b.genres.join(', ')}</p>{/if}
@@ -212,7 +217,7 @@
 <style>
 	header {
 		display: grid;
-		grid-template-columns: 112px 1fr;
+		grid-template-columns: 112px minmax(0, 1fr);
 		gap: 16px;
 		align-items: start;
 	}
@@ -221,6 +226,18 @@
 		flex-direction: column;
 		gap: 6px;
 		min-width: 0;
+	}
+	h1 {
+		font-size: 34px;
+		line-height: 0.98;
+		overflow-wrap: break-word;
+		hyphens: auto;
+	}
+	.subtitle {
+		font-size: 14px;
+		line-height: 1.3;
+		color: var(--muted);
+		overflow-wrap: break-word;
 	}
 	.author {
 		font-size: 16px;
