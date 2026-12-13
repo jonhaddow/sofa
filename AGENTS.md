@@ -1,6 +1,6 @@
 # Sofa (formerly Telly)
 
-A film, TV and book tracker for a household: shared or private custom lists, per-list episode progress, Hardcover book ratings/reviews, and Goodreads CSV import. A PWA at https://sofa.app.haddow.me (`telly.app.haddow.me` redirects to it).
+A film, TV and book tracker for a household: shared or private custom lists, per-list episode progress, Hardcover book ratings/reviews, and Goodreads CSV import. A PWA at https://sofa.app.haddow.me.
 
 ## Worth knowing
 

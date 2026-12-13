@@ -8,6 +8,6 @@ export function pushConfig(): PushConfig | null {
 	return {
 		publicKey: VAPID_PUBLIC_KEY,
 		privateKey: VAPID_PRIVATE_KEY,
-		subject: APP_ORIGIN ?? 'https://telly.app.haddow.me'
+		subject: APP_ORIGIN ?? 'https://sofa.app.haddow.me'
 	};
 }

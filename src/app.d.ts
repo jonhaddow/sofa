@@ -40,7 +40,7 @@ declare global {
 			/** Web push (VAPID) public key, base64url; the private key is a Worker secret. */
 			VAPID_PUBLIC_KEY?: string;
 			VAPID_PRIVATE_KEY?: string;
-			/** e.g. https://telly.app.haddow.me . */
+			/** e.g. https://sofa.app.haddow.me . */
 			APP_ORIGIN?: string;
 		}
 	}
