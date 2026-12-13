@@ -9,6 +9,7 @@
 	import Sheet from '#lib/components/Sheet.svelte';
 	import UndoBar from '#lib/components/UndoBar.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
+	import { formatMonthYear } from '#lib/dates.ts';
 	import { episodeCode, imageUrl, MEDIA_LABELS, titlePath, type MediaKind } from '#lib/titles.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { PageProps } from './$types';
@@ -76,7 +77,7 @@
 	});
 
 	const sortLabels = $derived<Record<SortKey, string>>({
-		added: 'Added',
+		added: data.seen ? 'Finished' : 'Added',
 		az: 'A–Z',
 		sub: isBook ? 'Author' : 'Year'
 	});
@@ -402,7 +403,7 @@
 							value={sortBy}
 							onchange={(e) => (sortBy = e.currentTarget.value as SortKey)}
 						>
-							<option value="added">Recently added</option>
+							<option value="added">{data.seen ? 'Recently finished' : 'Recently added'}</option>
 							<option value="az">A–Z</option>
 							<option value="sub">{sortLabels.sub}</option>
 						</select>
@@ -492,6 +493,9 @@
 								<span class="name">{t.name}</span>
 								{#if isBook && t.subtitle}
 									<span class="muted author">{t.subtitle}</span>
+								{/if}
+								{#if data.seen && t.finishedAt}
+									<span class="muted finished">{formatMonthYear(t.finishedAt)}</span>
 								{/if}
 								{#if t.on.length}
 									<span class="sr">, on {t.on.map((s) => s.name).join(', ')}</span>
@@ -929,11 +933,15 @@
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 	}
-	.author {
+	.author,
+	.finished {
 		font-size: 12px;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	.finished {
+		font-size: 11px;
 	}
 	.sheet-lists li.current {
 		background: var(--note-bg);

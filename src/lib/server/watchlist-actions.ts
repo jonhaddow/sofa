@@ -11,6 +11,7 @@ import {
 	getList,
 	removeItemFromList,
 	renameList,
+	setBookSeenAt,
 	setBookStatus,
 	setFilmSeen,
 	type BookStatus
@@ -90,6 +91,18 @@ export const watchlistActions = {
 		const book = await (await apis()).books.book(id);
 		if (!book) return fail(404);
 		await setBookStatus(locals.db, list.id, book, status, userId);
+	},
+
+	/** Books: update the date finished (YYYY-MM-DD) for a read book. */
+	bookFinished: async ({ request, locals }: RequestEvent) => {
+		const form = await request.formData();
+		const id = positive(form.get('id'));
+		const date = String(form.get('date') ?? '').trim();
+		if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail(400);
+		const userId = locals.user!.id;
+		const list = await resolveList(locals.db, userId, form, 'book');
+		if (!list) return fail(404);
+		await setBookSeenAt(locals.db, list.id, id, date);
 	},
 
 	remove: async ({ request, locals }: RequestEvent) => {

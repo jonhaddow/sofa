@@ -3,6 +3,7 @@
 	import { afterNavigate } from '$app/navigation';
 	import Poster from '#lib/components/Poster.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
+	import { today } from '#lib/dates.ts';
 	import { stayShowing } from '#lib/forms.ts';
 	import type { BookStatus } from '#lib/server/lists.ts';
 	import { formatVotes } from '#lib/titles.ts';
@@ -13,10 +14,13 @@
 	const list = $derived(data.activeList);
 
 	let pending = $state<BookStatus | null | undefined>();
+	let pendingDate = $state<string | undefined>();
 	const status = $derived(pending === undefined ? data.status : pending);
+	const finishedDay = $derived(pendingDate ?? data.seenAt?.slice(0, 10) ?? today());
 
 	afterNavigate(() => {
 		pending = undefined;
+		pendingDate = undefined;
 	});
 
 	const colon = $derived(b.name.indexOf(': '));
@@ -123,6 +127,42 @@
 								</form>
 							{/each}
 						</div>
+						{#if status === 'read'}
+							<form
+								method="POST"
+								action="?/bookFinished"
+								class="finished-form"
+								use:enhance={() =>
+									async ({ result, update }) => {
+										try {
+											if (result.type === 'success') {
+												await update({ reset: false, navigate: false });
+											}
+										} finally {
+											pendingDate = undefined;
+										}
+									}}
+							>
+								<input type="hidden" name="listId" value={list.id} />
+								<input type="hidden" name="id" value={b.id} />
+								<label class="finished-field">
+									<span class="muted">Finished</span>
+									<input
+										type="date"
+										name="date"
+										value={finishedDay}
+										onchange={(e) => {
+											if (!e.currentTarget.value) {
+												e.currentTarget.value = finishedDay;
+												return;
+											}
+											pendingDate = e.currentTarget.value;
+											e.currentTarget.form?.requestSubmit();
+										}}
+									/>
+								</label>
+							</form>
+						{/if}
 						<form
 							method="POST"
 							action="?/remove"
@@ -322,6 +362,26 @@
 	.status-btn.active {
 		background: var(--accent);
 		color: var(--on-accent);
+	}
+	.finished-field {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 8px 12px;
+		border-radius: var(--radius);
+		background: var(--card);
+		box-shadow: var(--shadow);
+		font-size: 13px;
+		font-weight: 700;
+	}
+	.finished-field input[type='date'] {
+		border: 0;
+		background: transparent;
+		color: var(--ink);
+		font-size: 14px;
+		font-weight: 600;
+		cursor: pointer;
 	}
 	.remove-form {
 		align-self: flex-start;

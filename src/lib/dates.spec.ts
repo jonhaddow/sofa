@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, daysBetween, formatDate, relativeDay, today } from './dates.ts';
+import { addDays, daysBetween, formatDate, formatMonthYear, relativeDay, today } from './dates.ts';
 
 describe('dates', () => {
 	it('uses the UK day', () => {
@@ -26,5 +26,10 @@ describe('formatDate', () => {
 	it('leaves the year off this year only', () => {
 		expect(formatDate('2026-10-16', '2026-11-04')).toBe('Fri 16 Oct');
 		expect(formatDate('2023-09-03', '2026-11-04')).toBe('3 Sept 2023');
+	});
+
+	it('formats month and year from ISO timestamps', () => {
+		expect(formatMonthYear('2026-12-06T12:00:00.000Z')).toBe('Dec 2026');
+		expect(formatMonthYear('2024-09-01')).toBe('Sept 2024');
 	});
 });

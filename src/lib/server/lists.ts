@@ -252,6 +252,14 @@ export async function setBookStatus(
 		.where(and(eq(listItem.listId, listId), eq(listItem.itemId, book.id)));
 }
 
+/** Updates the finished date of a read book in a list. */
+export async function setBookSeenAt(db: DB, listId: number, itemId: number, date: string) {
+	await db
+		.update(listItem)
+		.set({ seenAt: `${date}T12:00:00.000Z`, startedAt: null })
+		.where(and(eq(listItem.listId, listId), eq(listItem.itemId, itemId)));
+}
+
 /** Keeps a listed film/show's TMDB copy current across every list it appears in. */
 export async function refreshListedTitle(db: DB, t: Title) {
 	const lists = await db
