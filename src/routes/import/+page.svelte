@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Button } from '#lib/components/ui/button/index.ts';
 	import { parseGoodreadsCsv } from '#lib/goodreads.ts';
 	import type { PageProps } from './$types';
 
@@ -12,6 +13,10 @@
 	let progress = $state({ done: 0, total: 0, imported: 0, unmatched: [] as string[] });
 	let errorMsg = $state<string | null>(null);
 	let resultListId = $state<number | null>(null);
+
+	const pct = $derived(
+		progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0
+	);
 
 	async function onFile(e: Event) {
 		const file = (e.currentTarget as HTMLInputElement).files?.[0];
@@ -90,14 +95,28 @@
 			<p class="muted">A new private <strong>My Books</strong> list will be created for you.</p>
 		{/if}
 
-		<label class="upload">
-			<span>Choose goodreads_library_export.csv</span>
+		<label class="upload" class:disabled={status === 'running'}>
+			<span>{status === 'running' ? 'Importing…' : 'Choose goodreads_library_export.csv'}</span>
 			<input type="file" accept=".csv,text/csv" onchange={onFile} disabled={status === 'running'} />
 		</label>
 	</section>
 
 	{#if status === 'running'}
-		<p class="note">Importing {progress.done} of {progress.total} books…</p>
+		<section class="card box" aria-live="polite">
+			<div class="progress-head">
+				<span>Importing {progress.done} of {progress.total} books…</span>
+				<strong>{pct}%</strong>
+			</div>
+			<div
+				class="progress-track"
+				role="progressbar"
+				aria-valuenow={pct}
+				aria-valuemin={0}
+				aria-valuemax={100}
+			>
+				<div class="progress-fill" style:width="{pct}%"></div>
+			</div>
+		</section>
 	{:else if status === 'error' && errorMsg}
 		<p class="error">{errorMsg}</p>
 	{:else if status === 'done'}
@@ -114,7 +133,7 @@
 				</p>
 			{/if}
 			{#if resultListId}
-				<a class="chip on" href="/?listId={resultListId}">Open list</a>
+				<Button href="/?listId={resultListId}">Open list</Button>
 			{/if}
 		</section>
 	{/if}
@@ -158,11 +177,39 @@
 		color: var(--on-accent);
 		font-weight: 700;
 		cursor: pointer;
+		transition: opacity 0.15s;
+	}
+	.upload.disabled {
+		opacity: 0.5;
+		cursor: default;
 	}
 	.upload input {
 		position: absolute;
 		inset: 0;
 		opacity: 0;
 		cursor: pointer;
+	}
+	.progress-head {
+		width: 100%;
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		font-size: 14px;
+	}
+	.progress-head strong {
+		color: var(--accent);
+	}
+	.progress-track {
+		width: 100%;
+		height: 6px;
+		border-radius: 999px;
+		background: var(--line);
+		overflow: hidden;
+	}
+	.progress-fill {
+		height: 100%;
+		border-radius: 999px;
+		background: var(--accent);
+		transition: width 0.2s ease-out;
 	}
 </style>

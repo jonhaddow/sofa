@@ -1,9 +1,16 @@
 <script lang="ts">
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { imageUrl } from '#lib/titles.ts';
+	import { SvelteSet } from 'svelte/reactivity';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+
+	const selected = $derived(new SvelteSet<number>(data.chosen));
+	function toggleService(id: number, checked: boolean) {
+		if (checked) selected.add(id);
+		else selected.delete(id);
+	}
 </script>
 
 <svelte:head>
@@ -52,7 +59,8 @@
 							type="checkbox"
 							name="service"
 							value={s.id}
-							checked={data.chosen.includes(s.id)}
+							checked={selected.has(s.id)}
+							onchange={(e) => toggleService(s.id, e.currentTarget.checked)}
 						/>
 						{#if s.logo}<img src={imageUrl(s.logo, 'w92')} alt="" />{/if}
 						<span>{s.name}</span>
@@ -61,7 +69,9 @@
 			{/each}
 		</ul>
 		<div class="save">
-			<Button type="submit" class="w-full">Save</Button>
+			<Button type="submit" class="w-full">
+				Save{selected.size ? ` (${selected.size} selected)` : ''}
+			</Button>
 		</div>
 	</form>
 </main>
@@ -75,12 +85,18 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 8px;
 	}
+	@media (min-width: 960px) {
+		.services {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 10px;
+		}
+	}
 	label {
 		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		min-height: 52px;
+		min-height: 54px;
 		padding: 6px 10px 6px 6px;
 		border-radius: var(--radius);
 		background: var(--card);
@@ -88,10 +104,17 @@
 		font-size: 14px;
 		font-weight: 700;
 		cursor: pointer;
+		transition:
+			background-color 0.12s,
+			outline-color 0.12s;
+	}
+	label:hover {
+		background: var(--card-hover);
 	}
 	label:has(input:checked) {
 		outline: 2.5px solid var(--accent);
 		outline-offset: -2.5px;
+		background: var(--note-bg);
 	}
 	label:has(input:focus-visible) {
 		outline: 2px solid var(--ink);
@@ -131,10 +154,18 @@
 		color: var(--muted);
 		font-weight: 400;
 	}
-	/* Over the tab bar, so it's always in reach. */
+	/* Over the tab bar, with a soft dark scrim so cards don't peek behind the button. */
 	.save {
 		position: sticky;
-		bottom: calc(var(--tabs) + 16px + env(safe-area-inset-bottom));
-		margin-top: 16px;
+		bottom: calc(var(--tabs) + env(safe-area-inset-bottom));
+		margin: 16px -16px 0;
+		padding: 16px 16px 12px;
+		background: linear-gradient(to bottom, transparent, var(--bg) 32%);
+	}
+	@media (min-width: 960px) {
+		.save {
+			margin: 16px 0 0;
+			padding: 16px 0;
+		}
 	}
 </style>
