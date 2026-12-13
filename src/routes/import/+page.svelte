@@ -10,16 +10,21 @@
 		if (targetListId === null) targetListId = data.selectedListId;
 	});
 	let status = $state<'idle' | 'running' | 'done' | 'error'>('idle');
+	let waiting = $state(false);
 	let progress = $state({ done: 0, total: 0, imported: 0, unmatched: [] as string[] });
 	let errorMsg = $state<string | null>(null);
 	let resultListId = $state<number | null>(null);
+
+	const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 	const pct = $derived(
 		progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0
 	);
 
 	async function onFile(e: Event) {
-		const file = (e.currentTarget as HTMLInputElement).files?.[0];
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
 		if (!file) return;
 		errorMsg = null;
 
@@ -31,12 +36,15 @@
 		}
 
 		status = 'running';
+		waiting = false;
 		progress = { done: 0, total: parsed.length, imported: 0, unmatched: [] };
 		let listId = targetListId;
+		let offset = 0;
+		let stalledRetries = 0;
 
 		try {
-			for (let i = 0; i < parsed.length; i += 15) {
-				const chunk = parsed.slice(i, i + 15);
+			while (offset < parsed.length) {
+				const chunk = parsed.slice(offset, offset + 15);
 				const res = await fetch('/import/batch', {
 					method: 'POST',
 					headers: { 'content-type': 'application/json' },
@@ -51,20 +59,41 @@
 					listId: number;
 					imported: number;
 					unmatched: string[];
+					retryFrom?: number;
+					retryAfterMs?: number;
 				};
 				listId = out.listId;
+				if (targetListId === null) targetListId = out.listId;
 				resultListId = out.listId;
+				const advanced = out.retryFrom != null ? out.retryFrom : chunk.length;
+				offset += advanced;
 				progress = {
-					done: Math.min(i + chunk.length, parsed.length),
+					done: Math.min(offset, parsed.length),
 					total: parsed.length,
 					imported: progress.imported + out.imported,
 					unmatched: [...progress.unmatched, ...out.unmatched]
 				};
+				if (out.retryFrom != null) {
+					stalledRetries = advanced === 0 ? stalledRetries + 1 : 0;
+					if (stalledRetries >= 6) {
+						status = 'error';
+						errorMsg =
+							'Hardcover rate limit reached. Wait a minute and upload your CSV again to finish.';
+						return;
+					}
+					waiting = true;
+					await sleep(out.retryAfterMs ?? 5000);
+					waiting = false;
+				} else {
+					stalledRetries = 0;
+				}
 			}
 			status = 'done';
 		} catch {
 			status = 'error';
 			errorMsg = 'Connection lost while importing. Please try again.';
+		} finally {
+			waiting = false;
 		}
 	}
 </script>
@@ -104,7 +133,11 @@
 	{#if status === 'running'}
 		<section class="card box" aria-live="polite">
 			<div class="progress-head">
-				<span>Importing {progress.done} of {progress.total} books…</span>
+				<span>
+					{waiting
+						? `Pausing for Hardcover rate limit (${progress.done}/${progress.total})…`
+						: `Importing ${progress.done} of ${progress.total} books…`}
+				</span>
 				<strong>{pct}%</strong>
 			</div>
 			<div
