@@ -3,6 +3,7 @@
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { bookPath } from '#lib/books.ts';
+	import { burstConfetti } from '#lib/confetti.ts';
 	import EpisodeCheck from '#lib/components/EpisodeCheck.svelte';
 	import NewListForm from '#lib/components/NewListForm.svelte';
 	import Poster from '#lib/components/Poster.svelte';
@@ -314,10 +315,11 @@
 								<form
 									method="POST"
 									action="?/bookStatus"
-									use:enhance={({ cancel }) => {
+									use:enhance={({ cancel, submitter }) => {
 										const { id, name } = b;
 										if (doneBooks.has(id)) return cancel();
 										doneBooks.add(id);
+										burstConfetti(submitter);
 										let finish!: (ok: boolean) => void;
 										const settled = new Promise<boolean>((r) => (finish = r));
 										showUndo(`Marked read: ${name}`, settled, async () => {

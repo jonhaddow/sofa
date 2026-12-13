@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { burstConfetti } from '#lib/confetti.ts';
 	import { afterNavigate } from '$app/navigation';
 	import Poster from '#lib/components/Poster.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
@@ -107,11 +108,16 @@
 								<form
 									method="POST"
 									action="?/bookStatus"
-									use:enhance={stayShowing(
-										() => pending,
-										(v) => (pending = v),
-										() => s.key
-									)}
+									use:enhance={(input) => {
+										if (s.key === 'read' && pending === undefined && status !== 'read') {
+											burstConfetti(input.submitter);
+										}
+										return stayShowing(
+											() => pending,
+											(v) => (pending = v),
+											() => s.key
+										)(input);
+									}}
 								>
 									<input type="hidden" name="listId" value={list.id} />
 									<input type="hidden" name="id" value={b.id} />
