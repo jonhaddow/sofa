@@ -17,6 +17,12 @@ const longDay = new Intl.DateTimeFormat('en-GB', {
 	timeZone: 'UTC'
 });
 
+const monthYear = new Intl.DateTimeFormat('en-GB', {
+	month: 'short',
+	year: 'numeric',
+	timeZone: 'UTC'
+});
+
 const DAY = 86_400_000;
 const time = (day: string) => Date.parse(`${day}T00:00:00Z`);
 
@@ -39,6 +45,10 @@ export const formatDate = (day: string, from: string) =>
 	day.slice(0, 4) === from.slice(0, 4)
 		? formatDay(day)
 		: longDay.format(new Date(`${day}T12:00:00Z`));
+
+/** "Dec 2026" for an ISO date or timestamp. */
+export const formatMonthYear = (iso: string) =>
+	monthYear.format(new Date(`${iso.slice(0, 10)}T12:00:00Z`));
 
 /** "Today", "Yesterday", "Tomorrow", "In 3 days", "3 days ago", or the date further out. */
 export function relativeDay(day: string, from: string) {

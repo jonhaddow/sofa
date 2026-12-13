@@ -45,7 +45,8 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
 		bookLists,
 		activeList,
 		listed: !!row,
-		status
+		status,
+		seenAt: row?.seenAt ?? null
 	};
 };
 
