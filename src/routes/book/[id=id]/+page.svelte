@@ -113,6 +113,7 @@
 									<input type="hidden" name="id" value={b.id} />
 									<input type="hidden" name="status" value={s.key} />
 									<button
+										type={status === s.key ? 'button' : 'submit'}
 										class="status-btn"
 										class:active={status === s.key}
 										aria-pressed={status === s.key}

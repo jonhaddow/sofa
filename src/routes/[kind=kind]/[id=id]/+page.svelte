@@ -30,10 +30,12 @@
 
 	let playingTrailer = $state(false);
 	let trailerThumbBroken = $state(false);
-	afterNavigate(() => {
+	afterNavigate(({ from, to }) => {
 		pending = undefined;
-		playingTrailer = false;
-		trailerThumbBroken = false;
+		if (from?.url.pathname !== to?.url.pathname) {
+			playingTrailer = false;
+			trailerThumbBroken = false;
+		}
 	});
 
 	/** CSP-safe fallback when a YouTube thumbnail 404s or returns its 120px grey placeholder. */
@@ -210,6 +212,7 @@
 							<iframe
 								src="https://www.youtube-nocookie.com/embed/{t.trailer}?autoplay=1&rel=0"
 								title="Trailer for {t.name}"
+								referrerpolicy="strict-origin-when-cross-origin"
 								allow="autoplay; encrypted-media; picture-in-picture"
 								allowfullscreen
 							></iframe>
@@ -394,6 +397,10 @@
 		background: var(--poster);
 		box-shadow: var(--shadow);
 	}
+	.trailer:has(:focus-visible) {
+		outline: 2px solid var(--ink);
+		outline-offset: 2px;
+	}
 	.trailer iframe {
 		width: 100%;
 		height: 100%;
@@ -409,6 +416,9 @@
 		border: 0;
 		background: transparent;
 		cursor: pointer;
+	}
+	.trailer-trigger:focus-visible {
+		outline: none;
 	}
 	.trailer-trigger img {
 		width: 100%;
