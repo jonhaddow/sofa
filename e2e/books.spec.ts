@@ -49,10 +49,11 @@ test('create a private book list, search Hardcover, read reviews, track reading 
 	await page.getByRole('link', { name: /^Read/ }).click();
 	await expect(page.getByRole('link', { name: /The Glass Library/ })).toBeVisible();
 
-	// Rename the list from Settings.
+	// Rename the list from Settings (via the Edit list sheet).
 	await open(page, '/settings');
-	await page.getByRole('button', { name: 'Rename My Books' }).click();
-	await page.getByLabel('List name').fill('Reading List');
-	await page.getByRole('button', { name: 'Save' }).click();
+	await page.getByRole('button', { name: 'Edit My Books' }).click();
+	const editDialog = page.getByRole('dialog', { name: 'Edit list' });
+	await editDialog.getByLabel('List name').fill('Reading List');
+	await editDialog.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('link', { name: /Reading List/ })).toBeVisible();
 });

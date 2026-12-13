@@ -4,6 +4,8 @@ import { watchlistActions } from '#lib/server/watchlist-actions.ts';
 import { MEDIA_KINDS, type MediaKind } from '#lib/titles.ts';
 import type { Actions, PageServerLoad } from './$types';
 
+export type SearchKind = 'all' | MediaKind;
+
 export type SearchResult = {
 	kind: MediaKind;
 	id: number;
@@ -17,24 +19,33 @@ export type SearchResult = {
 export const load: PageServerLoad = async ({ url, locals, cookies }) => {
 	const userId = locals.user!.id;
 	const lists = await userLists(locals.db, userId);
-	const askedKind = MEDIA_KINDS.find((k) => k === url.searchParams.get('kind'));
+	const rawKind = url.searchParams.get('kind');
+	const askedKind: SearchKind | undefined =
+		rawKind === 'all' ? 'all' : MEDIA_KINDS.find((k) => k === rawKind);
 	const cookieListId = Number(cookies.get('active_list')) || null;
 	const cookieKind = lists.find((l) => l.id === cookieListId)?.kind;
-	const kind: MediaKind = askedKind ?? cookieKind ?? 'tv';
-	const matchingLists = lists
-		.filter((l) => l.kind === kind)
-		.map((l) => ({ id: l.id, name: l.name, shared: l.ownerId === null }));
+	const kind: SearchKind = askedKind ?? (cookieKind === 'book' ? 'book' : 'all');
+
+	const listsByKind: Record<MediaKind, { id: number; name: string; shared: boolean }[]> = {
+		movie: [],
+		tv: [],
+		book: []
+	};
+	for (const l of lists) {
+		listsByKind[l.kind].push({ id: l.id, name: l.name, shared: l.ownerId === null });
+	}
 
 	const q = url.searchParams.get('q')?.trim().slice(0, 100) ?? '';
-	if (!q)
+	if (!q) {
 		return {
 			q,
 			kind,
-			matchingLists,
+			listsByKind,
 			results: [] as SearchResult[],
 			failed: false,
 			unconfigured: false
 		};
+	}
 
 	try {
 		const { tmdb, books } = await apis();
@@ -43,7 +54,7 @@ export const load: PageServerLoad = async ({ url, locals, cookies }) => {
 				return {
 					q,
 					kind,
-					matchingLists,
+					listsByKind,
 					results: [] as SearchResult[],
 					failed: false,
 					unconfigured: true
@@ -62,7 +73,25 @@ export const load: PageServerLoad = async ({ url, locals, cookies }) => {
 				rating: b.rating,
 				listIds: listed.get(b.id) ?? []
 			}));
-			return { q, kind, matchingLists, results, failed: false, unconfigured: false };
+			return { q, kind, listsByKind, results, failed: false, unconfigured: false };
+		}
+
+		if (kind === 'all') {
+			const [found, listedMovies, listedTv] = await Promise.all([
+				tmdb.search(q),
+				listedIdsByKind(locals.db, userId, 'movie'),
+				listedIdsByKind(locals.db, userId, 'tv')
+			]);
+			const results: SearchResult[] = found.map((r) => ({
+				kind: r.kind,
+				id: r.id,
+				name: r.name,
+				subtitle: [r.kind === 'movie' ? 'Film' : 'TV', r.years].filter(Boolean).join(' · ') || null,
+				poster: r.poster,
+				rating: null,
+				listIds: (r.kind === 'movie' ? listedMovies : listedTv).get(r.id) ?? []
+			}));
+			return { q, kind, listsByKind, results, failed: false, unconfigured: false };
 		}
 
 		const [found, listed] = await Promise.all([
@@ -80,13 +109,13 @@ export const load: PageServerLoad = async ({ url, locals, cookies }) => {
 				rating: null,
 				listIds: listed.get(r.id) ?? []
 			}));
-		return { q, kind, matchingLists, results, failed: false, unconfigured: false };
+		return { q, kind, listsByKind, results, failed: false, unconfigured: false };
 	} catch (e) {
 		console.error(e);
 		return {
 			q,
 			kind,
-			matchingLists,
+			listsByKind,
 			results: [] as SearchResult[],
 			failed: true,
 			unconfigured: false
