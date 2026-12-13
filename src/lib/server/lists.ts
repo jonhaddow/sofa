@@ -250,7 +250,8 @@ export async function setBookStatus(
 		.update(listItem)
 		.set({
 			startedAt: status === 'reading' ? iso : null,
-			seenAt: status === 'read' ? iso : null
+			seenAt: status === 'read' ? iso : null,
+			...(book.rating != null && { rating: book.rating })
 		})
 		.where(and(eq(listItem.listId, listId), eq(listItem.itemId, book.id)));
 }

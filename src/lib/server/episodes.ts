@@ -104,10 +104,11 @@ export async function watchAll(
 	tmdb: Tmdb,
 	show: Title,
 	userId: number,
-	now = new Date()
+	now = new Date(),
+	rating: number | null = null
 ) {
 	await tick(db, listId, show.id, airedEpisodes(show), userId, now.toISOString());
-	return updateProgress(db, listId, tmdb, show, { tickedBy: userId, now });
+	return updateProgress(db, listId, tmdb, show, { tickedBy: userId, now, rating });
 }
 
 /**
@@ -120,14 +121,18 @@ export async function updateProgress(
 	listId: number,
 	tmdb: Tmdb,
 	show: Title,
-	{ tickedBy, now = new Date() }: { tickedBy?: number; now?: Date } = {}
+	{
+		tickedBy,
+		now = new Date(),
+		rating = null
+	}: { tickedBy?: number; now?: Date; rating?: number | null } = {}
 ) {
 	const watched = await watchedEpisodes(db, listId, show.id);
 	const next = nextAfter(show.seasons, watched);
 	const episode = next
 		? ((await tmdb.season(show.id, next.season))?.find((e) => e.number === next.episode) ?? null)
 		: null;
-	if (tickedBy !== undefined) await addTitleToList(db, listId, show, tickedBy, now);
+	if (tickedBy !== undefined) await addTitleToList(db, listId, show, tickedBy, now, rating);
 	const watchedAt = tickedBy !== undefined ? now.toISOString() : watched.length ? undefined : null;
 	await db
 		.update(listItem)
@@ -137,7 +142,8 @@ export async function updateProgress(
 			nextName: episode?.name ?? null,
 			nextAirDate: episode?.airDate ?? null,
 			nextStill: episode?.still ?? null,
-			...(watchedAt !== undefined && { watchedAt })
+			...(watchedAt !== undefined && { watchedAt }),
+			...(rating != null && { rating })
 		})
 		.where(and(eq(listItem.listId, listId), eq(listItem.itemId, show.id)));
 	return episode;

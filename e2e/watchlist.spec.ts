@@ -81,3 +81,25 @@ test('mark a film seen, find it on Seen, and put it back', async ({ page }) => {
 	await page.getByRole('button', { name: '✓ Watchlist' }).click();
 	await expect(page.getByRole('button', { name: '+ Watchlist' })).toBeVisible();
 });
+
+test('sort a TV list by IMDb rating with unrated items last', async ({ page }) => {
+	// Harbour Lights (already on Together · TV from episodes.spec? ensure both shows are added).
+	await open(page, '/tv/2001');
+	const addHarbour = page.getByRole('button', { name: '+ Watchlist' });
+	if (await addHarbour.isVisible()) {
+		await addHarbour.click();
+		await expect(page.getByRole('button', { name: '✓ Watchlist' })).toBeVisible();
+	}
+
+	await open(page, '/tv/2002');
+	await page.getByRole('button', { name: '+ Watchlist' }).click();
+	await expect(page.getByRole('button', { name: '✓ Watchlist' })).toBeVisible();
+
+	await open(page, '/?listId=1');
+	const grid = page.getByRole('list').last();
+	await page.getByLabel('Sort').selectOption('rating');
+	await expect(grid.getByRole('link')).toHaveText([
+		/Harbour Lights.*IMDb 8\.2/,
+		/Lighthouse Kitchen/
+	]);
+});

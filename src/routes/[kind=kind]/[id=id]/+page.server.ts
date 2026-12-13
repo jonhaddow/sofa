@@ -89,7 +89,9 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
 				? ratingsFor(locals.db, title.imdbId, omdbKey, fetcher)
 						.then(async (r) => {
 							if (r?.imdb != null && refreshed.some((row) => row.rating !== r.imdb)) {
-								await setItemRating(locals.db, title.kind, title.id, r.imdb);
+								await setItemRating(locals.db, title.kind, title.id, r.imdb).catch((e: unknown) =>
+									console.error('Rating sync', e)
+								);
 							}
 							return r;
 						})

@@ -61,3 +61,15 @@ export async function ratingsFor(
 	await db.insert(rating).values(values).onConflictDoUpdate({ target: rating.imdbId, set: values });
 	return fresh;
 }
+
+/** Looks up the IMDb rating (0–10) for a title, swallowing OMDb/network errors. */
+export async function imdbRatingFor(
+	db: DB,
+	imdbId: string | null,
+	omdbKey: string | undefined,
+	fetcher: typeof fetch
+): Promise<number | null> {
+	if (!imdbId || !omdbKey) return null;
+	const r = await ratingsFor(db, imdbId, omdbKey, fetcher).catch(() => null);
+	return r?.imdb ?? null;
+}
