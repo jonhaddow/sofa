@@ -163,6 +163,8 @@ export const listItem = sqliteTable(
 		toRent: integer('to_rent', { mode: 'boolean' }).notNull().default(false),
 		/** Genres / tags for filtering. */
 		genres: text('genres', { mode: 'json' }).$type<string[]>().notNull().default([]),
+		/** Community rating (Hardcover 0–5 for books, IMDb 0–10 for films/TV). */
+		rating: real('rating'),
 		addedBy: integer('added_by').references(() => user.id, { onDelete: 'set null' }),
 		addedAt: text('added_at').notNull(),
 		/** Books: when moved to "Reading" (null if Want to read or Read). */

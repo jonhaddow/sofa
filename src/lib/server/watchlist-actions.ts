@@ -14,8 +14,10 @@ import {
 	setBookSeenAt,
 	setBookStatus,
 	setFilmSeen,
+	setItemRating,
 	type BookStatus
 } from './lists.ts';
+import { ratingsFor } from './omdb.ts';
 
 const positive = (v: FormDataEntryValue | null) => {
 	const n = Number(v);
@@ -36,6 +38,17 @@ async function resolveList(
 	return list && list.kind === kind ? list : null;
 }
 
+async function imdbRatingFor(
+	db: RequestEvent['locals']['db'],
+	imdbId: string | null,
+	omdbKey: string | undefined,
+	fetcher: typeof fetch
+): Promise<number | null> {
+	if (!imdbId || !omdbKey) return null;
+	const r = await ratingsFor(db, imdbId, omdbKey, fetcher).catch(() => null);
+	return r?.imdb ?? null;
+}
+
 /** Add, remove, status changes, and list CRUD for any page that manages lists. */
 export const watchlistActions = {
 	add: async ({ request, locals }: RequestEvent) => {
@@ -52,9 +65,11 @@ export const watchlistActions = {
 			if (!book) return fail(404);
 			await addBookToList(locals.db, list.id, book, userId);
 		} else {
-			const title = await (await apis()).tmdb.title(kind, id);
+			const { tmdb, omdbKey, fetcher } = await apis();
+			const title = await tmdb.title(kind, id);
 			if (!title) return fail(404);
-			await addTitleToList(locals.db, list.id, title, userId);
+			const rating = await imdbRatingFor(locals.db, title.imdbId, omdbKey, fetcher);
+			await addTitleToList(locals.db, list.id, title, userId, new Date(), rating);
 		}
 	},
 
@@ -71,11 +86,24 @@ export const watchlistActions = {
 		const list = await resolveList(locals.db, userId, form, kind);
 		if (!list) return fail(404);
 
-		const { tmdb } = await apis();
+		const { tmdb, omdbKey, fetcher } = await apis();
 		const title = await tmdb.title(kind, id);
 		if (!title) return fail(404);
-		if (kind === 'tv') await watchAll(locals.db, list.id, tmdb, title, userId);
-		else await setFilmSeen(locals.db, list.id, title, form.get('seen') === '1', userId);
+		const rating = await imdbRatingFor(locals.db, title.imdbId, omdbKey, fetcher);
+		if (kind === 'tv') {
+			await watchAll(locals.db, list.id, tmdb, title, userId);
+			if (rating != null) await setItemRating(locals.db, 'tv', id, rating);
+		} else {
+			await setFilmSeen(
+				locals.db,
+				list.id,
+				title,
+				form.get('seen') === '1',
+				userId,
+				new Date(),
+				rating
+			);
+		}
 	},
 
 	/** Books: move between Want to read, Reading, and Read. */

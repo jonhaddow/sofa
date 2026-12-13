@@ -4,17 +4,22 @@ import { fakeFetch } from './fake-apis.ts';
 import { hardcover } from './hardcover.ts';
 import {
 	addBookToList,
+	addTitleToList,
 	bookStatusOf,
 	createList,
 	getList,
 	listItems,
+	refreshListedBook,
 	renameList,
 	setBookStatus,
+	setItemRating,
 	userLists
 } from './lists.ts';
 import { testDb } from './test-db.ts';
+import { tmdb } from './tmdb.ts';
 
 const books = hardcover('fake', fakeFetch);
+const video = tmdb('fake', fakeFetch);
 
 describe('lists', () => {
 	it('keeps private lists hidden from other household members', async () => {
@@ -54,5 +59,29 @@ describe('lists', () => {
 
 		await setBookStatus(db, list.id, book, 'read', 1);
 		expect(bookStatusOf((await listItems(db, list.id))[0])).toBe('read');
+	});
+
+	it('stores and updates ratings for books and video titles', async () => {
+		const db = await testDb();
+		await db.insert(user).values({ email: 'a@example.com', name: 'A' });
+		const bookList = await createList(db, {
+			name: 'My Books',
+			kind: 'book',
+			shared: false,
+			userId: 1
+		});
+		const book = (await books.book(5001))!;
+		await addBookToList(db, bookList.id, book, 1);
+		expect((await listItems(db, bookList.id))[0].rating).toBe(4.4);
+
+		await refreshListedBook(db, { ...book, rating: 4.7 });
+		expect((await listItems(db, bookList.id))[0].rating).toBe(4.7);
+
+		const film = (await video.title('movie', 1001))!;
+		await addTitleToList(db, 2, film, 1, new Date(), 7.8);
+		expect((await listItems(db, 2))[0].rating).toBe(7.8);
+
+		await setItemRating(db, 'movie', 1001, 8.1);
+		expect((await listItems(db, 2))[0].rating).toBe(8.1);
 	});
 });

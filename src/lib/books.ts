@@ -27,13 +27,16 @@ export type Book = BookSummary & {
 };
 
 /** What a list_item row copies from Hardcover so book lists load without calling it. */
-export const bookListedCopy = (b: Pick<Book, 'name' | 'author' | 'cover' | 'genres'>) => ({
+export const bookListedCopy = (
+	b: Pick<Book, 'name' | 'author' | 'cover' | 'genres' | 'rating'>
+) => ({
 	name: b.name,
 	subtitle: b.author,
 	poster: b.cover,
 	watchableOn: [] as number[],
 	toRent: false,
-	genres: b.genres
+	genres: b.genres,
+	rating: b.rating ?? null
 });
 
 /** The page for a book, optionally carrying the active list id. */

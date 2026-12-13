@@ -18,7 +18,7 @@
 
 	let sheet = $state<'closed' | 'switch' | 'new'>('closed');
 
-	type SortKey = 'added' | 'az' | 'sub';
+	type SortKey = 'added' | 'az' | 'sub' | 'rating';
 	let sortBy = $state<SortKey>('added');
 	let filterOpen = $state(false);
 	let filterText = $state('');
@@ -69,6 +69,9 @@
 		if (sortBy === 'added') return filtered;
 		return [...filtered].sort((a, b) => {
 			if (sortBy === 'az') return a.name.localeCompare(b.name);
+			if (sortBy === 'rating') {
+				return (b.rating ?? -1) - (a.rating ?? -1) || a.name.localeCompare(b.name);
+			}
 			return (
 				(a.subtitle ?? '\uffff').localeCompare(b.subtitle ?? '\uffff') ||
 				a.name.localeCompare(b.name)
@@ -79,7 +82,8 @@
 	const sortLabels = $derived<Record<SortKey, string>>({
 		added: data.seen ? 'Finished' : 'Added',
 		az: 'A–Z',
-		sub: isBook ? 'Author' : 'Year'
+		sub: isBook ? 'Author' : 'Year',
+		rating: 'Rating'
 	});
 
 	function showUndo(message: string, settled: Promise<boolean>, run: () => Promise<void>) {
@@ -406,6 +410,7 @@
 							<option value="added">{data.seen ? 'Recently finished' : 'Recently added'}</option>
 							<option value="az">A–Z</option>
 							<option value="sub">{sortLabels.sub}</option>
+							<option value="rating">Rating</option>
 						</select>
 					</label>
 				{/if}
@@ -493,6 +498,11 @@
 								<span class="name">{t.name}</span>
 								{#if isBook && t.subtitle}
 									<span class="muted author">{t.subtitle}</span>
+								{/if}
+								{#if sortBy === 'rating' && t.rating != null}
+									<span class="muted rating">
+										{isBook ? `★ ${t.rating.toFixed(1)}` : `IMDb ${t.rating.toFixed(1)}`}
+									</span>
 								{/if}
 								{#if data.seen && t.finishedAt}
 									<span class="muted finished">{formatMonthYear(t.finishedAt)}</span>
@@ -934,13 +944,15 @@
 		overflow: hidden;
 	}
 	.author,
-	.finished {
+	.finished,
+	.rating {
 		font-size: 12px;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	.finished {
+	.finished,
+	.rating {
 		font-size: 11px;
 	}
 	.sheet-lists li.current {

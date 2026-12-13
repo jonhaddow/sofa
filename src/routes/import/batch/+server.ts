@@ -64,7 +64,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		const row = batch[i];
 		if (!row.title) continue;
 		try {
-			let found: Pick<Book, 'id' | 'name' | 'author' | 'cover' | 'genres'> | null =
+			let found: Pick<Book, 'id' | 'name' | 'author' | 'cover' | 'genres' | 'rating'> | null =
 				byIsbn.get(cleanIsbn(row.isbn13)) ?? byIsbn.get(cleanIsbn(row.isbn)) ?? null;
 			if (!found) {
 				const title = cleanSearchTitle(row.title) || row.title;

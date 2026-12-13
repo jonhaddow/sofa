@@ -8,7 +8,7 @@
 - Book pages: cover, author, pages, genres, Hardcover community rating and reader reviews, Want to read / Reading / Read states
 - Goodreads CSV import into any Books list
 - Seen / Read: films marked seen, books marked read, and shows ticked up to the latest episode (back on the watchlist when a new one airs)
-- Your services, and which have most of your watchlists; filter by genre / on our services / to rent / one service
+- Your services, and which have most of your watchlists; filter by genre / on our services / to rent / one service, and sort by added / A–Z / author or year / rating
 - Episode tracking (per TV list): tick episodes or whole seasons; Up next on TV lists and each show
 - Push alerts, each video title checked once a day: new episodes of shows you're caught up on, and watchlist titles arriving on your services (private list alerts go only to the owner)
 
