@@ -67,6 +67,7 @@ test('mark a film seen, find it on Seen, and put it back', async ({ page }) => {
 	await open(page, '/movie/1001');
 	await page.getByRole('button', { name: 'Seen it' }).click();
 	await expect(page.getByRole('button', { name: '✓ Seen' })).toBeVisible();
+	await expect(page.locator('.actions')).toHaveAttribute('aria-busy', 'false');
 
 	await open(page, '/?listId=2');
 	await expect(page.getByRole('link', { name: 'The Long Light' })).toHaveCount(0);
