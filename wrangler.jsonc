@@ -6,12 +6,9 @@
 	"assets": {
 		"binding": "ASSETS"
 	},
-	// Served on sofa.app.haddow.me (telly.app.haddow.me redirects in hooks.server.ts).
+	// Served on sofa.app.haddow.me.
 	"workers_dev": false,
-	"routes": [
-		{ "pattern": "sofa.app.haddow.me", "custom_domain": true },
-		{ "pattern": "telly.app.haddow.me", "custom_domain": true }
-	],
+	"routes": [{ "pattern": "sofa.app.haddow.me", "custom_domain": true }],
 	// Keeps request logs and console output (Workers Logs, free tier) for debugging.
 	"observability": {
 		"enabled": true

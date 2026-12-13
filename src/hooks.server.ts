@@ -27,11 +27,6 @@ const SECURITY_HEADERS = {
 };
 
 export const handle: Handle = async ({ event, resolve }) => {
-	// Redirect old telly.app.haddow.me traffic to sofa.app.haddow.me.
-	if (event.url.hostname === 'telly.app.haddow.me' && event.url.pathname !== '/check') {
-		redirect(301, `https://sofa.app.haddow.me${event.url.pathname}${event.url.search}`);
-	}
-
 	const db = drizzle(env.DB, { schema });
 	event.locals.db = db;
 	event.locals.user = null;
