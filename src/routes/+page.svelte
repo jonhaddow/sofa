@@ -19,8 +19,7 @@
 
 	let { data }: PageProps = $props();
 
-	let switchOpen = $state(false);
-	let newOpen = $state(false);
+	let sheet = $state<'closed' | 'switch' | 'new'>('closed');
 	let newKind = $state<MediaKind>('book');
 	let newShared = $state(false);
 
@@ -62,11 +61,6 @@
 			? bookPath(item.id, active.id)
 			: `${titlePath({ kind: item.kind, id: item.id })}?list=${active.id}`;
 	}
-
-	function openNewList() {
-		switchOpen = false;
-		newOpen = true;
-	}
 </script>
 
 <svelte:head>
@@ -79,16 +73,17 @@
 			<h1>Sofa</h1>
 			<p>No lists yet.</p>
 			<p class="muted">Create a list for films, TV shows or books.</p>
-			<Button type="button" onclick={() => (newOpen = true)}>+ New list</Button>
+			<Button type="button" onclick={() => (sheet = 'new')}>+ New list</Button>
 		</section>
 	{:else}
 		<header class="masthead">
+			<h1 class="sr">{active.name}</h1>
 			<button
 				type="button"
 				class="list-trigger"
 				aria-haspopup="dialog"
-				aria-expanded={switchOpen}
-				onclick={() => (switchOpen = true)}
+				aria-expanded={sheet === 'switch'}
+				onclick={() => (sheet = 'switch')}
 			>
 				<span class="trigger-main">
 					<span class="dot {active.kind}" aria-hidden="true"></span>
@@ -327,67 +322,73 @@
 	{/if}
 </main>
 
-<Sheet bind:open={switchOpen} title="Lists">
-	<ul class="list sheet-lists">
-		{#each data.lists as l (l.id)}
-			{@const isCurrent = active?.id === l.id}
-			<li class:current={isCurrent}>
-				<a href={href({ listId: String(l.id) })} onclick={() => (switchOpen = false)}>
-					<span class="dot {l.kind}" aria-hidden="true"></span>
-					<span class="text">
-						<strong>{l.name}</strong>
-						<span class="muted">
-							{MEDIA_LABELS[l.kind]} · {l.shared ? 'Shared' : 'Private'}
-						</span>
-					</span>
-					{#if isCurrent}
-						<span class="check" aria-hidden="true">✓</span>
-					{/if}
-				</a>
-			</li>
-		{/each}
-	</ul>
-	<Button type="button" class="w-full" onclick={openNewList}>+ New list</Button>
-</Sheet>
-
-<Sheet bind:open={newOpen} title="New list">
-	<form method="POST" action="?/createList" class="new-form">
-		<label class="field">
-			<span class="muted">Name</span>
-			<input
-				type="text"
-				name="name"
-				required
-				maxlength="60"
-				placeholder="e.g. My Books, My Films"
-				autocomplete="off"
-			/>
-		</label>
-		<div class="field">
-			<span class="muted">Type</span>
-			<div class="pill-group three">
-				{#each MEDIA_KINDS as k (k)}
-					<button type="button" class:active={newKind === k} onclick={() => (newKind = k)}>
-						{MEDIA_LABELS[k]}
+<Sheet
+	open={sheet !== 'closed'}
+	onOpenChange={(v) => {
+		if (!v) sheet = 'closed';
+	}}
+	title={sheet === 'new' ? 'New list' : 'Lists'}
+>
+	{#if sheet === 'new'}
+		<form method="POST" action="?/createList" class="new-form">
+			<label class="field">
+				<span class="muted">Name</span>
+				<input
+					type="text"
+					name="name"
+					required
+					maxlength="60"
+					placeholder="e.g. My Books, My Films"
+					autocomplete="off"
+				/>
+			</label>
+			<div class="field">
+				<span class="muted">Type</span>
+				<div class="pill-group three">
+					{#each MEDIA_KINDS as k (k)}
+						<button type="button" class:active={newKind === k} onclick={() => (newKind = k)}>
+							{MEDIA_LABELS[k]}
+						</button>
+					{/each}
+				</div>
+				<input type="hidden" name="kind" value={newKind} />
+			</div>
+			<div class="field">
+				<span class="muted">Visibility</span>
+				<div class="pill-group">
+					<button type="button" class:active={!newShared} onclick={() => (newShared = false)}>
+						Private
 					</button>
-				{/each}
+					<button type="button" class:active={newShared} onclick={() => (newShared = true)}>
+						Shared
+					</button>
+				</div>
+				<input type="hidden" name="shared" value={newShared ? '1' : '0'} />
 			</div>
-			<input type="hidden" name="kind" value={newKind} />
-		</div>
-		<div class="field">
-			<span class="muted">Visibility</span>
-			<div class="pill-group">
-				<button type="button" class:active={!newShared} onclick={() => (newShared = false)}>
-					Private
-				</button>
-				<button type="button" class:active={newShared} onclick={() => (newShared = true)}>
-					Shared
-				</button>
-			</div>
-			<input type="hidden" name="shared" value={newShared ? '1' : '0'} />
-		</div>
-		<Button type="submit" class="w-full">Create list</Button>
-	</form>
+			<Button type="submit" class="w-full">Create list</Button>
+		</form>
+	{:else}
+		<ul class="list sheet-lists">
+			{#each data.lists as l (l.id)}
+				{@const isCurrent = active?.id === l.id}
+				<li class:current={isCurrent}>
+					<a href={href({ listId: String(l.id) })} onclick={() => (sheet = 'closed')}>
+						<span class="dot {l.kind}" aria-hidden="true"></span>
+						<span class="text">
+							<strong>{l.name}</strong>
+							<span class="muted">
+								{MEDIA_LABELS[l.kind]} · {l.shared ? 'Shared' : 'Private'}
+							</span>
+						</span>
+						{#if isCurrent}
+							<span class="check" aria-hidden="true">✓</span>
+						{/if}
+					</a>
+				</li>
+			{/each}
+		</ul>
+		<Button type="button" class="w-full" onclick={() => (sheet = 'new')}>+ New list</Button>
+	{/if}
 </Sheet>
 
 <style>

@@ -15,6 +15,10 @@
 	// Added or removed on the tap, before the server answers.
 	const adding = new SvelteMap<string, boolean>();
 	let picker = $state<SearchResult | null>(null);
+	let pickerOpen = $state(false);
+	const currentPicker = $derived(
+		picker ? (data.results.find((r) => r.id === picker!.id) ?? picker) : null
+	);
 
 	let text = $state(page.url.searchParams.get('q') ?? '');
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -151,7 +155,10 @@
 							class="add"
 							class:on={isListed}
 							aria-label="Choose list for {t.name}"
-							onclick={() => (picker = t)}
+							onclick={() => {
+								picker = t;
+								pickerOpen = true;
+							}}
 						>
 							{isListed ? '✓' : '+'}
 						</button>
@@ -162,20 +169,12 @@
 	{/if}
 </main>
 
-<Sheet
-	open={picker !== null}
-	onOpenChange={(v) => {
-		if (!v) picker = null;
-	}}
-	title="Add to list"
-	description={picker ? (data.results.find((r) => r.id === picker!.id) ?? picker).name : undefined}
->
-	{#if picker}
-		{@const current = data.results.find((r) => r.id === picker!.id) ?? picker}
+<Sheet bind:open={pickerOpen} title="Add to list" description={currentPicker?.name}>
+	{#if currentPicker}
 		<ul class="list picker-lists">
 			{#each data.matchingLists as l (l.id)}
-				{@const key = `${current.kind}-${current.id}-${l.id}`}
-				{@const on = adding.get(key) ?? current.listIds.includes(l.id)}
+				{@const key = `${currentPicker.kind}-${currentPicker.id}-${l.id}`}
+				{@const on = adding.get(key) ?? currentPicker.listIds.includes(l.id)}
 				<li>
 					<span class="text">
 						<strong>{l.name}</strong>
@@ -183,16 +182,16 @@
 					</span>
 					<form
 						method="POST"
-						action={current.listIds.includes(l.id) ? '?/remove' : '?/add'}
+						action={currentPicker.listIds.includes(l.id) ? '?/remove' : '?/add'}
 						use:enhance={stayShowing(
 							() => adding.get(key),
 							(v) => (v === undefined ? adding.delete(key) : adding.set(key, v)),
-							() => !current.listIds.includes(l.id)
+							() => !currentPicker.listIds.includes(l.id)
 						)}
 					>
 						<input type="hidden" name="listId" value={l.id} />
-						<input type="hidden" name="kind" value={current.kind} />
-						<input type="hidden" name="id" value={current.id} />
+						<input type="hidden" name="kind" value={currentPicker.kind} />
+						<input type="hidden" name="id" value={currentPicker.id} />
 						<button class="chip" class:on>{on ? '✓ Added' : '+ Add'}</button>
 					</form>
 				</li>

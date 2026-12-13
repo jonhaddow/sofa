@@ -99,14 +99,6 @@
 
 <svelte:document onvisibilitychange={onVisible} />
 
-<div class="scroll" tabindex="-1" bind:this={scroller}>
-	{#if loadingPath}
-		<Skeleton path={loadingPath} />
-	{:else}
-		{@render children()}
-	{/if}
-</div>
-
 {#if data.user}
 	<!-- Each tab's code loads straight away, so the first tap only waits for data. -->
 	<nav class="tabs" aria-label="Main" data-sveltekit-preload-code="eager">
@@ -141,6 +133,14 @@
 	</nav>
 {/if}
 
+<div class="scroll" tabindex="-1" bind:this={scroller}>
+	{#if loadingPath}
+		<Skeleton path={loadingPath} />
+	{:else}
+		{@render children()}
+	{/if}
+</div>
+
 <style>
 	.scroll {
 		position: relative;
@@ -157,6 +157,7 @@
 		view-transition-name: tabs;
 		position: absolute;
 		inset: auto 0 0;
+		z-index: 10;
 		height: calc(var(--tabs) + env(safe-area-inset-bottom));
 		padding-bottom: env(safe-area-inset-bottom);
 		background: color-mix(in srgb, var(--bg) 85%, transparent);
@@ -215,7 +216,7 @@
 	@media (min-width: 960px) {
 		nav {
 			position: static;
-			order: -1;
+			z-index: auto;
 			flex: none;
 			height: 60px;
 			padding: 0 max(32px, calc(50% - 448px));

@@ -9,17 +9,6 @@
 /* The headings' font. Imported here, not in +layout.svelte: the package has no types. */
 @import '@fontsource-variable/big-shoulders-display';
 
-@custom-variant data-open {
-	&:where([data-state='open'], [data-open]:not([data-open='false'])) {
-		@slot;
-	}
-}
-@custom-variant data-closed {
-	&:where([data-state='closed'], [data-closed]:not([data-closed='false'])) {
-		@slot;
-	}
-}
-
 /* The components' colour names, mapped onto the app's own. */
 @theme inline {
 	--color-background: var(--card);
@@ -124,6 +113,9 @@
 
 	/* Laptops: top nav bar, wider column so poster grids and detail pages breathe. */
 	@media (min-width: 960px) {
+		:root {
+			--tabs: 0px;
+		}
 		.page {
 			max-width: 960px;
 			padding: 32px 32px 56px;
