@@ -8,8 +8,16 @@
 		show,
 		season,
 		episode,
-		watched
-	}: { listId: number; show: number; season: number; episode: number; watched: boolean } = $props();
+		watched,
+		onchanged
+	}: {
+		listId: number;
+		show: number;
+		season: number;
+		episode: number;
+		watched: boolean;
+		onchanged?: (next: boolean) => void;
+	} = $props();
 
 	const code = $derived(episodeCode({ season, number: episode }));
 	// Ticked or not on the tap, before the server answers.
@@ -24,7 +32,11 @@
 	use:enhance={stayShowing(
 		() => pending,
 		(v) => (pending = v),
-		() => !watched
+		() => {
+			const next = !watched;
+			onchanged?.(next);
+			return next;
+		}
 	)}
 >
 	<input type="hidden" name="listId" value={listId} />
@@ -50,7 +62,13 @@
 		cursor: pointer;
 		transition:
 			background-color 0.15s,
+			border-color 0.15s,
+			color 0.15s,
 			scale 0.1s;
+	}
+	button:hover {
+		border-color: var(--muted);
+		color: var(--ink);
 	}
 	button:active {
 		scale: 0.9;
@@ -59,6 +77,7 @@
 		border-color: var(--accent);
 		background: var(--accent);
 		color: var(--on-accent);
+		animation: check-pop 0.24s cubic-bezier(0.22, 1.35, 0.36, 1);
 	}
 	svg {
 		width: 22px;
@@ -68,5 +87,21 @@
 		stroke-width: 2.6;
 		stroke-linecap: round;
 		stroke-linejoin: round;
+	}
+	@keyframes check-pop {
+		0% {
+			scale: 0.86;
+		}
+		55% {
+			scale: 1.08;
+		}
+		100% {
+			scale: 1;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		button.on {
+			animation: none;
+		}
 	}
 </style>

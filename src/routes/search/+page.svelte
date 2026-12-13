@@ -246,10 +246,34 @@
 		font-size: 22px;
 		font-weight: 700;
 		cursor: pointer;
+		transition:
+			background-color 0.15s,
+			color 0.15s,
+			scale 0.1s;
+	}
+	.add:active {
+		scale: 0.9;
 	}
 	.add.on {
 		background: var(--accent);
 		color: var(--on-accent);
+		animation: add-pop 0.24s cubic-bezier(0.22, 1.35, 0.36, 1);
+	}
+	@keyframes add-pop {
+		0% {
+			scale: 0.86;
+		}
+		55% {
+			scale: 1.08;
+		}
+		100% {
+			scale: 1;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.add.on {
+			animation: none;
+		}
 	}
 	.text {
 		display: flex;

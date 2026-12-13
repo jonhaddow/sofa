@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { bookPath } from '#lib/books.ts';
 	import EpisodeCheck from '#lib/components/EpisodeCheck.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import Sheet from '#lib/components/Sheet.svelte';
+	import UndoBar from '#lib/components/UndoBar.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import {
 		episodeCode,
@@ -15,6 +16,7 @@
 		titlePath,
 		type MediaKind
 	} from '#lib/titles.ts';
+	import { SvelteSet } from 'svelte/reactivity';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -23,9 +25,86 @@
 	let newKind = $state<MediaKind>('book');
 	let newShared = $state(false);
 
+	type SortKey = 'added' | 'az' | 'sub';
+	let sortBy = $state<SortKey>('added');
+	let filterOpen = $state(false);
+	let filterText = $state('');
+	let filterInput = $state<HTMLInputElement>();
+
+	// Optimistic overrides for Reading -> Done and floating Undo bar.
+	const doneBooks = new SvelteSet<number>();
+	type UndoState = { key: number; message: string; run: () => Promise<void> };
+	let undo = $state<UndoState | null>(null);
+	let undoSeq = 0;
+
+	let lastListKey = '';
+	afterNavigate(() => {
+		doneBooks.clear();
+		const listKey = `${data.activeList?.id ?? ''}-${data.seen ? '1' : '0'}`;
+		if (listKey !== lastListKey) {
+			lastListKey = listKey;
+			sortBy = 'added';
+			filterOpen = false;
+			filterText = '';
+			undo = null;
+		}
+	});
+
+	$effect(() => {
+		if (filterOpen) filterInput?.focus();
+	});
+
 	const active = $derived(data.activeList);
 	const isBook = $derived(active?.kind === 'book');
 	const isVideo = $derived(active?.kind === 'movie' || active?.kind === 'tv');
+
+	const visibleReading = $derived(data.reading.filter((b) => !doneBooks.has(b.id)));
+
+	const visibleItems = $derived.by(() => {
+		const q = filterText.trim().toLowerCase();
+		const filtered = q
+			? data.items.filter(
+					(t) =>
+						t.name.toLowerCase().includes(q) || (t.subtitle?.toLowerCase().includes(q) ?? false)
+				)
+			: data.items;
+		if (sortBy === 'added') return filtered;
+		return [...filtered].sort((a, b) => {
+			if (sortBy === 'az') return a.name.localeCompare(b.name);
+			return (
+				(a.subtitle ?? '\uffff').localeCompare(b.subtitle ?? '\uffff') ||
+				a.name.localeCompare(b.name)
+			);
+		});
+	});
+
+	const sortLabels = $derived<Record<SortKey, string>>({
+		added: 'Added',
+		az: 'A–Z',
+		sub: isBook ? 'Author' : 'Year'
+	});
+
+	function showUndo(message: string, run: () => Promise<void>) {
+		undo = { key: ++undoSeq, message, run };
+	}
+
+	async function postAction(action: string, fields: Record<string, string | number>) {
+		const body = new FormData();
+		for (const [k, v] of Object.entries(fields)) body.set(k, String(v));
+		await fetch(action, {
+			method: 'POST',
+			body,
+			headers: { 'x-sveltekit-action': 'true' }
+		});
+		await invalidateAll();
+	}
+
+	function triggerUndo() {
+		const current = undo;
+		if (!current) return;
+		undo = null;
+		void current.run();
+	}
 
 	/** This page's address with filters changed (null clears one). */
 	function href(change: Record<string, string | null>) {
@@ -165,8 +244,9 @@
 					<h2 id="up-next">Up next</h2>
 					<ul class="list">
 						{#each data.upNext as e (e.id)}
+							{@const listId = active.id}
 							<li>
-								<a href="/tv/{e.id}?list={active.id}">
+								<a href="/tv/{e.id}?list={listId}">
 									<span class="thumb">
 										{#if e.still}
 											<img src={imageUrl(e.still, 'w185')} alt="" loading="lazy" />
@@ -180,11 +260,24 @@
 									</span>
 								</a>
 								<EpisodeCheck
-									listId={active.id}
+									{listId}
 									show={e.id}
 									season={e.season}
 									episode={e.number}
 									watched={false}
+									onchanged={(next) => {
+										if (!next) return;
+										const { id, season, number, name } = e;
+										showUndo(`Watched ${name} ${episodeCode({ season, number })}`, () =>
+											postAction('?/watched', {
+												listId,
+												show: id,
+												season,
+												episode: number,
+												watched: 0
+											})
+										);
+									}}
 								/>
 							</li>
 						{/each}
@@ -192,13 +285,14 @@
 				</section>
 			{/if}
 
-			{#if data.reading.length}
+			{#if visibleReading.length}
 				<section class="up-next" aria-labelledby="reading">
 					<h2 id="reading">Reading</h2>
 					<ul class="list">
-						{#each data.reading as b (b.id)}
+						{#each visibleReading as b (b.id)}
+							{@const listId = active.id}
 							<li>
-								<a href={bookPath(b.id, active.id)}>
+								<a href={bookPath(b.id, listId)}>
 									<span class="book-thumb">
 										<Poster path={b.poster} name={b.name} width="w92" />
 									</span>
@@ -207,8 +301,31 @@
 										{#if b.author}<span class="muted">{b.author}</span>{/if}
 									</span>
 								</a>
-								<form method="POST" action="?/bookStatus" use:enhance>
-									<input type="hidden" name="listId" value={active.id} />
+								<form
+									method="POST"
+									action="?/bookStatus"
+									use:enhance={({ cancel }) => {
+										const { id, name } = b;
+										if (doneBooks.has(id)) return cancel();
+										doneBooks.add(id);
+										showUndo(`Marked read: ${name}`, async () => {
+											doneBooks.delete(id);
+											await postAction('?/bookStatus', { listId, id, status: 'reading' });
+										});
+										return async ({ result, update }) => {
+											try {
+												await update({ navigate: false });
+												if (result.type !== 'success') {
+													doneBooks.delete(id);
+													undo = null;
+												}
+											} finally {
+												doneBooks.delete(id);
+											}
+										};
+									}}
+								>
+									<input type="hidden" name="listId" value={listId} />
 									<input type="hidden" name="id" value={b.id} />
 									<input type="hidden" name="status" value="read" />
 									<Button size="sm" variant="outline">Done</Button>
@@ -253,7 +370,7 @@
 					</a>
 				{/if}
 				{#if data.genres.length}
-					<label class="chip genre" class:on={data.genre}>
+					<label class="chip select-chip" class:on={data.genre}>
 						<span>{data.genre ?? 'Genre'} ▾</span>
 						<select
 							aria-label="Genre"
@@ -271,25 +388,97 @@
 						</select>
 					</label>
 				{/if}
+				{#if data.items.length > 1}
+					<label class="chip select-chip" class:on={sortBy !== 'added'}>
+						<span>Sort: {sortLabels[sortBy]} ▾</span>
+						<select
+							aria-label="Sort"
+							value={sortBy}
+							onchange={(e) => (sortBy = e.currentTarget.value as SortKey)}
+						>
+							<option value="added">Recently added</option>
+							<option value="az">A–Z</option>
+							<option value="sub">{sortLabels.sub}</option>
+						</select>
+					</label>
+					<button
+						type="button"
+						class="chip icon-chip"
+						class:on={filterOpen || !!filterText.trim()}
+						aria-expanded={filterOpen}
+						aria-label="Filter list"
+						onclick={() => {
+							filterOpen = !filterOpen;
+							if (!filterOpen) filterText = '';
+						}}
+					>
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<circle cx="11" cy="11" r="6.5" />
+							<path d="m16 16 4.5 4.5" />
+						</svg>
+					</button>
+				{/if}
 				{#if isBook && !data.seen}
 					<a class="chip" href="/import?listId={active.id}">Import CSV</a>
 				{/if}
 			</div>
 
-			{#if data.items.length}
+			{#if filterOpen}
+				<div class="list-filter">
+					<input
+						bind:this={filterInput}
+						type="search"
+						bind:value={filterText}
+						placeholder={isBook ? 'Filter by title or author' : 'Filter this list'}
+						aria-label={isBook ? 'Filter by title or author' : 'Filter this list'}
+						autocomplete="off"
+					/>
+					{#if filterText}
+						<button
+							type="button"
+							class="clear-filter"
+							aria-label="Clear filter"
+							onclick={() => {
+								filterText = '';
+								filterInput?.focus();
+							}}
+						>
+							✕
+						</button>
+					{/if}
+				</div>
+			{/if}
+
+			{#if visibleItems.length}
 				<ul class="grid">
-					{#each data.items as t (`${t.kind}-${t.id}`)}
+					{#each visibleItems as t (`${t.kind}-${t.id}`)}
 						<li>
 							<a href={itemHref(t)}>
-								<span class="poster">
+								<span class="poster" class:in-progress={!!t.next}>
 									<Poster path={t.poster} name={t.name} />
 									{#if t.on[0]?.logo}
-										<img
-											class="service"
-											src={imageUrl(t.on[0].logo, 'w92')}
-											alt=""
-											title={t.on.map((s) => s.name).join(', ')}
-										/>
+										<span class="services-badge">
+											<img
+												class="service"
+												src={imageUrl(t.on[0].logo, 'w92')}
+												alt=""
+												title={t.on.map((s) => s.name).join(', ')}
+											/>
+											{#if t.on.length > 1}
+												<span class="more-services" aria-hidden="true">+{t.on.length - 1}</span>
+											{/if}
+										</span>
+									{/if}
+									{#if t.next}
+										<span class="progress-pill" aria-hidden="true">{t.next}</span>
 									{/if}
 								</span>
 								<span class="name">{t.name}</span>
@@ -303,9 +492,9 @@
 						</li>
 					{/each}
 				</ul>
-			{:else if !data.reading.length}
+			{:else if !visibleReading.length}
 				<p class="muted">
-					{#if data.mine || data.rent || data.genre || data.on}
+					{#if data.mine || data.rent || data.genre || data.on || filterText.trim()}
 						Nothing matches.
 					{:else}
 						No {active.kind === 'movie' ? 'films' : active.kind === 'tv' ? 'shows' : 'books'} here yet.
@@ -321,6 +510,12 @@
 		{/if}
 	{/if}
 </main>
+
+{#if undo}
+	{#key undo.key}
+		<UndoBar message={undo.message} onundo={triggerUndo} ondismiss={() => (undo = null)} />
+	{/key}
+{/if}
 
 <Sheet
 	open={sheet !== 'closed'}
@@ -543,7 +738,7 @@
 			flex: none;
 		}
 	}
-	.genre select {
+	.select-chip select {
 		position: absolute;
 		inset: 0;
 		width: 100%;
@@ -552,9 +747,50 @@
 		font-size: 16px;
 		cursor: pointer;
 	}
-	.genre:has(select:focus-visible) {
+	.select-chip:has(select:focus-visible) {
 		outline: 2px solid var(--ink);
 		outline-offset: 2px;
+	}
+	.icon-chip {
+		padding: 0 12px;
+	}
+	.icon-chip svg {
+		width: 18px;
+		height: 18px;
+	}
+	.list-filter {
+		position: relative;
+		display: flex;
+		align-items: center;
+	}
+	.list-filter input {
+		width: 100%;
+		min-height: 44px;
+		padding: 8px 42px 8px 14px;
+		border-radius: var(--radius);
+		border: 1.5px solid var(--field);
+		background: var(--card);
+		font-size: 16px;
+	}
+	.list-filter input:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 1px;
+		border-color: transparent;
+	}
+	.clear-filter {
+		position: absolute;
+		right: 4px;
+		width: 36px;
+		height: 36px;
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: transparent;
+		color: var(--muted);
+		font-size: 15px;
+		cursor: pointer;
+	}
+	.clear-filter:hover {
+		color: var(--ink);
 	}
 	.up-next {
 		display: flex;
@@ -653,16 +889,59 @@
 	}
 	.poster {
 		position: relative;
+		border-radius: var(--radius-sm);
+		overflow: hidden;
 		transition: scale 0.1s;
 	}
-	.service {
+	.poster.in-progress::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		height: 3px;
+		background: var(--accent);
+	}
+	.services-badge {
 		position: absolute;
 		left: 6px;
 		bottom: 6px;
-		width: 28px;
-		height: 28px;
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+	.poster.in-progress .services-badge {
+		bottom: 8px;
+	}
+	.service {
+		width: 26px;
+		height: 26px;
 		border-radius: var(--radius-sm);
-		box-shadow: 0 2px 6px rgb(0 0 0 / 0.45);
+		box-shadow:
+			0 0 0 1.5px rgb(11 11 13 / 0.85),
+			0 2px 8px rgb(0 0 0 / 0.55);
+	}
+	.more-services {
+		padding: 2px 5px;
+		border-radius: 4px;
+		background: rgb(11 11 13 / 0.82);
+		color: var(--ink);
+		font-size: 10px;
+		font-weight: 800;
+		line-height: 1.2;
+		box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
+	}
+	.progress-pill {
+		position: absolute;
+		right: 6px;
+		top: 6px;
+		padding: 2px 6px;
+		border-radius: 4px;
+		background: rgb(11 11 13 / 0.82);
+		color: var(--accent);
+		font-size: 10px;
+		font-weight: 800;
+		letter-spacing: 0.3px;
+		line-height: 1.2;
+		box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
 	}
 	.name {
 		font-size: 13px;
