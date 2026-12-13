@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { stayShowing } from '#lib/forms.ts';
 	import { episodeCode } from '#lib/titles.ts';
 
 	let {
@@ -16,7 +15,7 @@
 		season: number;
 		episode: number;
 		watched: boolean;
-		onchanged?: (next: boolean) => void;
+		onchanged?: (next: boolean, settled: Promise<boolean>) => void;
 	} = $props();
 
 	const code = $derived(episodeCode({ season, number: episode }));
@@ -29,15 +28,24 @@
 <form
 	method="POST"
 	action="?/watched"
-	use:enhance={stayShowing(
-		() => pending,
-		(v) => (pending = v),
-		() => {
-			const next = !watched;
-			onchanged?.(next);
-			return next;
-		}
-	)}
+	use:enhance={({ cancel }) => {
+		if (pending !== undefined) return cancel();
+		const next = !watched;
+		pending = next;
+		let finish!: (ok: boolean) => void;
+		const settled = new Promise<boolean>((r) => (finish = r));
+		onchanged?.(next, settled);
+		return async ({ result, update }) => {
+			try {
+				await update({ navigate: false });
+				finish(result.type === 'success');
+			} catch {
+				finish(false);
+			} finally {
+				pending = undefined;
+			}
+		};
+	}}
 >
 	<input type="hidden" name="listId" value={listId} />
 	<input type="hidden" name="show" value={show} />

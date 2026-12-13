@@ -33,7 +33,12 @@
 
 	// Optimistic overrides for Reading -> Done and floating Undo bar.
 	const doneBooks = new SvelteSet<number>();
-	type UndoState = { key: number; message: string; run: () => Promise<void> };
+	type UndoState = {
+		key: number;
+		message: string;
+		settled: Promise<boolean>;
+		run: () => Promise<void>;
+	};
 	let undo = $state<UndoState | null>(null);
 	let undoSeq = 0;
 
@@ -84,8 +89,12 @@
 		sub: isBook ? 'Author' : 'Year'
 	});
 
-	function showUndo(message: string, run: () => Promise<void>) {
-		undo = { key: ++undoSeq, message, run };
+	function showUndo(message: string, settled: Promise<boolean>, run: () => Promise<void>) {
+		const key = ++undoSeq;
+		undo = { key, message, settled, run };
+		void settled.then((ok) => {
+			if (!ok && undo?.key === key) undo = null;
+		});
 	}
 
 	async function postAction(action: string, fields: Record<string, string | number>) {
@@ -103,7 +112,11 @@
 		const current = undo;
 		if (!current) return;
 		undo = null;
-		void current.run();
+		void (async () => {
+			// Wait for the original POST so Undo never races ahead of it; skip if it failed.
+			if (!(await current.settled)) return;
+			await current.run();
+		})();
 	}
 
 	/** This page's address with filters changed (null clears one). */
@@ -265,10 +278,10 @@
 									season={e.season}
 									episode={e.number}
 									watched={false}
-									onchanged={(next) => {
+									onchanged={(next: boolean, settled: Promise<boolean>) => {
 										if (!next) return;
 										const { id, season, number, name } = e;
-										showUndo(`Watched ${name} ${episodeCode({ season, number })}`, () =>
+										showUndo(`Watched ${name} ${episodeCode({ season, number })}`, settled, () =>
 											postAction('?/watched', {
 												listId,
 												show: id,
@@ -308,17 +321,18 @@
 										const { id, name } = b;
 										if (doneBooks.has(id)) return cancel();
 										doneBooks.add(id);
-										showUndo(`Marked read: ${name}`, async () => {
+										let finish!: (ok: boolean) => void;
+										const settled = new Promise<boolean>((r) => (finish = r));
+										showUndo(`Marked read: ${name}`, settled, async () => {
 											doneBooks.delete(id);
 											await postAction('?/bookStatus', { listId, id, status: 'reading' });
 										});
 										return async ({ result, update }) => {
 											try {
 												await update({ navigate: false });
-												if (result.type !== 'success') {
-													doneBooks.delete(id);
-													undo = null;
-												}
+												finish(result.type === 'success');
+											} catch {
+												finish(false);
 											} finally {
 												doneBooks.delete(id);
 											}
@@ -401,6 +415,8 @@
 							<option value="sub">{sortLabels.sub}</option>
 						</select>
 					</label>
+				{/if}
+				{#if data.items.length > 1 || filterOpen}
 					<button
 						type="button"
 						class="chip icon-chip"
@@ -771,6 +787,10 @@
 		border: 1.5px solid var(--field);
 		background: var(--card);
 		font-size: 16px;
+	}
+	.list-filter input::-webkit-search-cancel-button {
+		-webkit-appearance: none;
+		appearance: none;
 	}
 	.list-filter input:focus-visible {
 		outline: 2px solid var(--accent);
