@@ -3,7 +3,13 @@ import { today } from '#lib/dates.ts';
 import { apis } from '#lib/server/apis.ts';
 import { episodeActions } from '#lib/server/episode-actions.ts';
 import { updateProgress, watchedEpisodes } from '#lib/server/episodes.ts';
-import { getListItem, isItemDone, refreshListedTitle, userLists } from '#lib/server/lists.ts';
+import {
+	getListItem,
+	isItemDone,
+	refreshListedTitle,
+	setItemRating,
+	userLists
+} from '#lib/server/lists.ts';
 import { ratingsFor } from '#lib/server/omdb.ts';
 import { services } from '#lib/server/watchlist.ts';
 import { watchlistActions } from '#lib/server/watchlist-actions.ts';
@@ -80,10 +86,19 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
 		next,
 		ratings:
 			title.imdbId && omdbKey
-				? ratingsFor(locals.db, title.imdbId, omdbKey, fetcher).catch((e: unknown) => {
-						console.error('Ratings', e);
-						return null;
-					})
+				? ratingsFor(locals.db, title.imdbId, omdbKey, fetcher)
+						.then(async (r) => {
+							if (r?.imdb != null && refreshed.some((row) => row.rating !== r.imdb)) {
+								await setItemRating(locals.db, title.kind, title.id, r.imdb).catch((e: unknown) =>
+									console.error('Rating sync', e)
+								);
+							}
+							return r;
+						})
+						.catch((e: unknown) => {
+							console.error('Ratings', e);
+							return null;
+						})
 				: Promise.resolve(null)
 	};
 };

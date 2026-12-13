@@ -127,6 +127,7 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 			name: r.name,
 			subtitle: r.subtitle,
 			poster: r.poster,
+			rating: r.rating,
 			finishedAt: seen ? (r.seenAt ?? r.watchedAt) : null,
 			on: isVideo ? ours.filter((s) => r.watchableOn.includes(s.id)) : [],
 			next:

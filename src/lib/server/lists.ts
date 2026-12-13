@@ -140,7 +140,8 @@ export async function addTitleToList(
 	listId: number,
 	t: Title,
 	userId: number,
-	now = new Date()
+	now = new Date(),
+	rating: number | null = null
 ) {
 	const copy = listedCopy(t);
 	await db
@@ -154,6 +155,7 @@ export async function addTitleToList(
 			watchableOn: copy.watchableOn,
 			toRent: copy.toRent,
 			genres: copy.genres,
+			rating,
 			addedBy: userId,
 			addedAt: now.toISOString()
 		})
@@ -164,7 +166,7 @@ export async function addTitleToList(
 export async function addBookToList(
 	db: DB,
 	listId: number,
-	b: Pick<Book, 'id' | 'name' | 'author' | 'cover' | 'genres'>,
+	b: Pick<Book, 'id' | 'name' | 'author' | 'cover' | 'genres' | 'rating'>,
 	userId: number,
 	{
 		status = 'want',
@@ -223,12 +225,13 @@ export async function setFilmSeen(
 	film: Title,
 	seen: boolean,
 	userId: number,
-	now = new Date()
+	now = new Date(),
+	rating: number | null = null
 ) {
-	if (seen) await addTitleToList(db, listId, film, userId, now);
+	if (seen) await addTitleToList(db, listId, film, userId, now, rating);
 	await db
 		.update(listItem)
-		.set({ seenAt: seen ? now.toISOString() : null })
+		.set({ seenAt: seen ? now.toISOString() : null, ...(rating != null && { rating }) })
 		.where(and(eq(listItem.listId, listId), eq(listItem.itemId, film.id)));
 }
 
@@ -236,7 +239,7 @@ export async function setFilmSeen(
 export async function setBookStatus(
 	db: DB,
 	listId: number,
-	book: Pick<Book, 'id' | 'name' | 'author' | 'cover' | 'genres'>,
+	book: Pick<Book, 'id' | 'name' | 'author' | 'cover' | 'genres' | 'rating'>,
 	status: BookStatus,
 	userId: number,
 	now = new Date()
@@ -247,7 +250,8 @@ export async function setBookStatus(
 		.update(listItem)
 		.set({
 			startedAt: status === 'reading' ? iso : null,
-			seenAt: status === 'read' ? iso : null
+			seenAt: status === 'read' ? iso : null,
+			...(book.rating != null && { rating: book.rating })
 		})
 		.where(and(eq(listItem.listId, listId), eq(listItem.itemId, book.id)));
 }
@@ -288,6 +292,27 @@ export async function refreshListedTitle(db: DB, t: Title) {
 			)
 		)
 		.returning();
+}
+
+/** Updates the stored rating for a film/show across every list of its kind. */
+export async function setItemRating(db: DB, kind: Kind, itemId: number, rating: number) {
+	const lists = await db
+		.select({ id: mediaList.id })
+		.from(mediaList)
+		.where(eq(mediaList.kind, kind));
+	if (!lists.length) return;
+	await db
+		.update(listItem)
+		.set({ rating })
+		.where(
+			and(
+				inArray(
+					listItem.listId,
+					lists.map((l) => l.id)
+				),
+				eq(listItem.itemId, itemId)
+			)
+		);
 }
 
 /** Keeps a listed book's Hardcover copy current across every book list it appears in. */

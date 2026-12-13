@@ -57,3 +57,45 @@ test('create a private book list, search Hardcover, read reviews, track reading 
 	await editDialog.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('link', { name: /Reading List/ })).toBeVisible();
 });
+
+test('sort a book list by rating', async ({ page }) => {
+	await open(page, '/');
+	await page.getByRole('button', { name: /Together · TV/ }).click();
+	await page
+		.getByRole('dialog', { name: 'Lists' })
+		.getByRole('button', { name: '+ New list' })
+		.click();
+	const dialog = page.getByRole('dialog', { name: 'New list' });
+	await dialog.getByLabel('Name').fill('Rated Books');
+	await dialog.getByRole('button', { name: 'Books' }).click();
+	await dialog.getByRole('button', { name: 'Create list' }).click();
+	await expect(page.getByRole('button', { name: /Rated Books/ })).toBeVisible();
+
+	for (const [q, name] of [
+		['glass', 'The Glass Library'],
+		['winter', 'Winter Notes: Essays on Coastal Weather, Walking, and Superintelligence'],
+		['orbit', 'Orbit of Salt']
+	]) {
+		await open(page, `/search?kind=book&q=${q}`);
+		await page.getByRole('button', { name: `Choose list for ${name}` }).click();
+		const picker = page.getByRole('dialog', { name: 'Add to list' });
+		const row = picker.getByRole('listitem').filter({ hasText: 'Rated Books' });
+		await row.getByRole('button', { name: '+ Add' }).click();
+		await expect(row.getByRole('button', { name: '✓ Added' })).toBeVisible();
+	}
+
+	await open(page, '/');
+	const grid = page.getByRole('list').last();
+	await expect(grid.getByRole('link')).toHaveText([
+		/Orbit of Salt/,
+		/Winter Notes/,
+		/The Glass Library/
+	]);
+
+	await page.getByLabel('Sort').selectOption('rating');
+	await expect(grid.getByRole('link')).toHaveText([
+		/Orbit of Salt.*★ 4\.6/,
+		/The Glass Library.*★ 4\.4/,
+		/Winter Notes.*★ 4\.1/
+	]);
+});
