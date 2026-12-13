@@ -134,8 +134,13 @@
 								class="finished-form"
 								use:enhance={() =>
 									async ({ result, update }) => {
-										if (result.type === 'success') await update({ reset: false });
-										pendingDate = undefined;
+										try {
+											if (result.type === 'success') {
+												await update({ reset: false, navigate: false });
+											}
+										} finally {
+											pendingDate = undefined;
+										}
 									}}
 							>
 								<input type="hidden" name="listId" value={list.id} />
@@ -147,6 +152,10 @@
 										name="date"
 										value={finishedDay}
 										onchange={(e) => {
+											if (!e.currentTarget.value) {
+												e.currentTarget.value = finishedDay;
+												return;
+											}
 											pendingDate = e.currentTarget.value;
 											e.currentTarget.form?.requestSubmit();
 										}}
