@@ -4,11 +4,21 @@ import type { Book, BookReview, BookSummary } from '../books.ts';
 
 const ENDPOINT = 'https://api.hardcover.app/v1/graphql';
 
+export class RateLimitError extends Error {
+	readonly retryAfterMs: number;
+	constructor(retryAfterMs: number) {
+		super(`Hardcover rate limited (retry in ${retryAfterMs}ms)`);
+		this.name = 'RateLimitError';
+		this.retryAfterMs = retryAfterMs;
+	}
+}
+
 export type BookApi = {
 	configured: boolean;
 	search(query: string): Promise<BookSummary[]>;
 	book(id: number): Promise<Book | null>;
 	byIsbn(isbn: string): Promise<Book | null>;
+	byIsbns(isbns: string[]): Promise<Map<string, Book>>;
 };
 
 type RawContributor = { author?: { name?: string }; name?: string };
@@ -130,18 +140,35 @@ const BOOK_QUERY = `
 	}
 `;
 
-const ISBN_QUERY = `
-	query BookByIsbn($isbn: String!) {
+const ISBNS_QUERY = `
+	query BooksByIsbns($isbns: [String!]!) {
 		editions(
-			where: { _or: [{ isbn_13: { _eq: $isbn } }, { isbn_10: { _eq: $isbn } }] }
-			limit: 1
+			where: { _or: [{ isbn_13: { _in: $isbns } }, { isbn_10: { _in: $isbns } }] }
+			limit: 100
 		) {
+			isbn_13
+			isbn_10
 			book {
 				${BOOK_FIELDS}
 			}
 		}
 	}
 `;
+
+const cleanIsbn = (isbn: string): string => isbn.replace(/[^0-9Xx]/g, '').toUpperCase();
+
+const retryAfterMsOf = (res: Response, now = Date.now()): number => {
+	const retryAfter = Number(res.headers.get('retry-after'));
+	if (Number.isFinite(retryAfter) && retryAfter > 0) {
+		return Math.min(65_000, Math.max(1500, Math.ceil(retryAfter * 1000)));
+	}
+	const reset = Number(res.headers.get('x-ratelimit-reset'));
+	if (Number.isFinite(reset) && reset > 0) {
+		const wait = reset * 1000 - now + 500;
+		return Math.min(65_000, Math.max(1500, Math.ceil(wait)));
+	}
+	return 5000;
+};
 
 export function hardcover(token: string, fetcher: typeof fetch = fetch): BookApi {
 	const trimmed = token.trim();
@@ -158,12 +185,35 @@ export function hardcover(token: string, fetcher: typeof fetch = fetch): BookApi
 			},
 			body: JSON.stringify({ query, variables })
 		});
+		if (res.status === 429) throw new RateLimitError(retryAfterMsOf(res));
 		if (!res.ok) throw new Error(`Hardcover ${res.status}`);
 		const body = (await res.json()) as { data?: T; errors?: { message: string }[] };
 		if (body.errors?.length) {
 			throw new Error(body.errors[0].message);
 		}
 		return body.data as T;
+	}
+
+	async function byIsbns(isbns: string[]): Promise<Map<string, Book>> {
+		const cleaned = [...new Set(isbns.map(cleanIsbn).filter(Boolean))];
+		const out = new Map<string, Book>();
+		if (!cleaned.length) return out;
+		const data = await gql<{
+			editions?: {
+				isbn_13?: string | null;
+				isbn_10?: string | null;
+				book?: RawHardcoverBook | null;
+			}[];
+		}>(ISBNS_QUERY, { isbns: cleaned });
+		for (const ed of data?.editions ?? []) {
+			if (!ed.book) continue;
+			const book = toBook(ed.book);
+			for (const raw of [ed.isbn_13, ed.isbn_10]) {
+				const key = raw ? cleanIsbn(raw) : '';
+				if (key && !out.has(key)) out.set(key, book);
+			}
+		}
+		return out;
 	}
 
 	return {
@@ -196,13 +246,10 @@ export function hardcover(token: string, fetcher: typeof fetch = fetch): BookApi
 			return data?.books_by_pk ? toBook(data.books_by_pk) : null;
 		},
 		async byIsbn(isbn: string): Promise<Book | null> {
-			const clean = isbn.replace(/[^0-9Xx]/g, '').toUpperCase();
-			if (!clean) return null;
-			const data = await gql<{ editions?: { book?: RawHardcoverBook | null }[] }>(ISBN_QUERY, {
-				isbn: clean
-			});
-			const book = data?.editions?.[0]?.book;
-			return book ? toBook(book) : null;
-		}
+			const key = cleanIsbn(isbn);
+			if (!key) return null;
+			return (await byIsbns([key])).get(key) ?? null;
+		},
+		byIsbns
 	};
 }
