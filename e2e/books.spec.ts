@@ -43,11 +43,19 @@ test('create a private book list, search Hardcover, read reviews, track reading 
 	const reading = page.getByRole('region', { name: 'Reading' });
 	await expect(reading.getByText('The Glass Library')).toBeVisible();
 	await reading.getByRole('button', { name: 'Done' }).click();
+	await expect(page.locator('canvas[data-confetti]')).toBeVisible();
 	await expect(page.getByRole('region', { name: 'Reading' })).toHaveCount(0);
+	await expect(page.locator('canvas[data-confetti]')).toHaveCount(0);
 
-	// Now appears on Read.
+	// Now appears on Read; toggling via Reading -> Read on the book page also triggers confetti.
 	await page.getByRole('link', { name: /^Read/ }).click();
 	await expect(page.getByRole('link', { name: /The Glass Library/ })).toBeVisible();
+	await page.getByRole('link', { name: /The Glass Library/ }).click();
+	await page.getByRole('button', { name: 'Reading' }).click();
+	await expect(page.locator('.actions')).toHaveAttribute('aria-busy', 'false');
+	await page.getByRole('button', { name: 'Read', exact: true }).click();
+	await expect(page.locator('canvas[data-confetti]')).toBeVisible();
+	await expect(page.locator('.actions')).toHaveAttribute('aria-busy', 'false');
 
 	// Rename the list from Settings (via the Edit list sheet).
 	await open(page, '/settings');
