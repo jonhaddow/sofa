@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import { bookPath } from '#lib/books.ts';
 	import Poster from '#lib/components/Poster.svelte';
@@ -33,6 +33,10 @@
 			(navigating.to?.url.pathname === '/search' && navigating.to.url.search !== page.url.search)
 	);
 
+	beforeNavigate(() => {
+		clearTimeout(timer);
+		debouncing = false;
+	});
 	afterNavigate(({ type }) => {
 		debouncing = false;
 		if (type !== 'goto') text = page.url.searchParams.get('q') ?? '';
@@ -55,6 +59,10 @@
 	function onInput() {
 		const q = text.trim();
 		clearTimeout(timer);
+		if (q === data.q) {
+			debouncing = false;
+			return;
+		}
 		debouncing = true;
 		timer = setTimeout(() => {
 			debouncing = false;

@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { imageUrl } from '#lib/titles.ts';
+	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	const selected = $derived(new SvelteSet<number>(data.chosen));
+	const selected = untrack(() => new SvelteSet<number>(data.chosen));
 	function toggleService(id: number, checked: boolean) {
 		if (checked) selected.add(id);
 		else selected.delete(id);

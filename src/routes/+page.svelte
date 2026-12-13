@@ -4,26 +4,18 @@
 	import { page } from '$app/state';
 	import { bookPath } from '#lib/books.ts';
 	import EpisodeCheck from '#lib/components/EpisodeCheck.svelte';
+	import NewListForm from '#lib/components/NewListForm.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import Sheet from '#lib/components/Sheet.svelte';
 	import UndoBar from '#lib/components/UndoBar.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
-	import {
-		episodeCode,
-		imageUrl,
-		MEDIA_KINDS,
-		MEDIA_LABELS,
-		titlePath,
-		type MediaKind
-	} from '#lib/titles.ts';
+	import { episodeCode, imageUrl, MEDIA_LABELS, titlePath, type MediaKind } from '#lib/titles.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	let sheet = $state<'closed' | 'switch' | 'new'>('closed');
-	let newKind = $state<MediaKind>('book');
-	let newShared = $state(false);
 
 	type SortKey = 'added' | 'az' | 'sub';
 	let sortBy = $state<SortKey>('added');
@@ -541,43 +533,7 @@
 	title={sheet === 'new' ? 'New list' : 'Lists'}
 >
 	{#if sheet === 'new'}
-		<form method="POST" action="?/createList" class="new-form">
-			<label class="field">
-				<span class="muted">Name</span>
-				<input
-					type="text"
-					name="name"
-					required
-					maxlength="60"
-					placeholder="e.g. My Books, My Films"
-					autocomplete="off"
-				/>
-			</label>
-			<div class="field">
-				<span class="muted">Type</span>
-				<div class="pill-group three">
-					{#each MEDIA_KINDS as k (k)}
-						<button type="button" class:active={newKind === k} onclick={() => (newKind = k)}>
-							{MEDIA_LABELS[k]}
-						</button>
-					{/each}
-				</div>
-				<input type="hidden" name="kind" value={newKind} />
-			</div>
-			<div class="field">
-				<span class="muted">Visibility</span>
-				<div class="pill-group">
-					<button type="button" class:active={!newShared} onclick={() => (newShared = false)}>
-						Private
-					</button>
-					<button type="button" class:active={newShared} onclick={() => (newShared = true)}>
-						Shared
-					</button>
-				</div>
-				<input type="hidden" name="shared" value={newShared ? '1' : '0'} />
-			</div>
-			<Button type="submit" class="w-full">Create list</Button>
-		</form>
+		<NewListForm />
 	{:else}
 		<ul class="list sheet-lists">
 			{#each data.lists as l (l.id)}
@@ -1012,55 +968,5 @@
 		font-weight: 800;
 		font-size: 16px;
 		flex: none;
-	}
-	.new-form {
-		display: flex;
-		flex-direction: column;
-		gap: 16px;
-	}
-	.new-form .field {
-		font-size: 13px;
-		font-weight: 700;
-	}
-	.new-form input[type='text'] {
-		width: 100%;
-		min-height: 46px;
-		padding: 10px 14px;
-		border-radius: var(--radius);
-		border: 1.5px solid var(--field);
-		background: var(--bg);
-		color: var(--ink);
-		font-size: 16px;
-	}
-	.pill-group {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 4px;
-		padding: 4px;
-		border-radius: var(--radius);
-		background: var(--bg);
-		border: 1px solid var(--line);
-	}
-	.pill-group.three {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-	}
-	.pill-group button {
-		min-height: 40px;
-		border: 0;
-		border-radius: calc(var(--radius) - 3px);
-		background: transparent;
-		color: var(--muted);
-		font-size: 13px;
-		font-weight: 700;
-		letter-spacing: 0.5px;
-		text-transform: uppercase;
-		cursor: pointer;
-		transition:
-			background-color 0.15s,
-			color 0.15s;
-	}
-	.pill-group button.active {
-		background: var(--ink);
-		color: var(--bg);
 	}
 </style>
