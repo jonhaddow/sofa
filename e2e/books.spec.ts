@@ -32,10 +32,10 @@ test('create a private book list, search Hardcover, read reviews, track reading 
 
 	// Add to Want to read, then move to Reading.
 	await page.getByRole('button', { name: '+ Want to read' }).click();
-	await expect(page.getByRole('button', { name: 'Start reading' })).toBeVisible();
+	await expect(page.getByRole('button', { name: '✓ Want' })).toBeVisible();
 	await expect(page.locator('.actions')).toHaveAttribute('aria-busy', 'false');
-	await page.getByRole('button', { name: 'Start reading' }).click();
-	await expect(page.getByRole('button', { name: 'Mark read' })).toBeVisible();
+	await page.getByRole('button', { name: 'Reading' }).click();
+	await expect(page.getByRole('button', { name: '✓ Reading' })).toBeVisible();
 	await expect(page.locator('.actions')).toHaveAttribute('aria-busy', 'false');
 
 	// Pinned in Reading at the top of the Books list; tap Done to mark Read.

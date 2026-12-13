@@ -33,6 +33,7 @@ export default defineConfig({
 						'https://assets.hardcover.app',
 						'https://i.ytimg.com'
 					],
+					'frame-src': ['https://www.youtube-nocookie.com'],
 					'object-src': ['none'],
 					'base-uri': ['self'],
 					'form-action': ['self'],
