@@ -4,7 +4,7 @@ import { episodeActions } from '#lib/server/episode-actions.ts';
 import { bookStatusOf, isItemDone, listItems, nextOut, userLists } from '#lib/server/lists.ts';
 import { services } from '#lib/server/watchlist.ts';
 import { watchlistActions } from '#lib/server/watchlist-actions.ts';
-import { MEDIA_KINDS } from '#lib/titles.ts';
+import { episodeCode, MEDIA_KINDS } from '#lib/titles.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The list last opened, so Home reopens on it. */
@@ -127,7 +127,11 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 			name: r.name,
 			subtitle: r.subtitle,
 			poster: r.poster,
-			on: isVideo ? ours.filter((s) => r.watchableOn.includes(s.id)) : []
+			on: isVideo ? ours.filter((s) => r.watchableOn.includes(s.id)) : [],
+			next:
+				kind === 'tv' && !seen && r.nextSeason && r.nextEpisode
+					? episodeCode({ season: r.nextSeason, number: r.nextEpisode })
+					: null
 		}));
 
 	return {

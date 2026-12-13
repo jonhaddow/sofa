@@ -23,9 +23,15 @@ test('tick episodes: a season, up next on the show and the watchlist', async ({ 
 	await page.getByRole('button', { name: 'Mark S2 E1 watched' }).click();
 	await expect(page.getByText('Up next · S2 E2')).toBeVisible();
 
-	// And on the watchlist page.
+	// And on the watchlist page, with Undo.
 	await open(page, '/');
 	const upNext = page.getByRole('region', { name: 'Up next' });
+	await expect(upNext.getByText('S2 E2 · Harbour Lights 2.2')).toBeVisible();
+	await upNext.getByRole('button', { name: 'Mark S2 E2 watched' }).click();
+	await expect(upNext.getByText('S2 E3 · Harbour Lights 2.3')).toBeVisible();
+	const undo = page.getByRole('status');
+	await expect(undo).toContainText('Watched Harbour Lights S2 E2');
+	await undo.getByRole('button', { name: 'Undo' }).click();
 	await expect(upNext.getByText('S2 E2 · Harbour Lights 2.2')).toBeVisible();
 	await upNext.getByRole('button', { name: 'Mark S2 E2 watched' }).click();
 	await expect(upNext.getByText('S2 E3 · Harbour Lights 2.3')).toBeVisible();
