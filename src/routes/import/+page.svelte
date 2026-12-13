@@ -22,7 +22,9 @@
 	);
 
 	async function onFile(e: Event) {
-		const file = (e.currentTarget as HTMLInputElement).files?.[0];
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
 		if (!file) return;
 		errorMsg = null;
 
@@ -61,6 +63,7 @@
 					retryAfterMs?: number;
 				};
 				listId = out.listId;
+				if (targetListId === null) targetListId = out.listId;
 				resultListId = out.listId;
 				const advanced = out.retryFrom != null ? out.retryFrom : chunk.length;
 				offset += advanced;

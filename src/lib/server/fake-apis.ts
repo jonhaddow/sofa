@@ -242,11 +242,7 @@ export const fakeFetch: typeof fetch = async (input, init) => {
 			return json({ data: { books_by_pk: book } });
 		}
 		if (query.includes('editions(')) {
-			const wanted = Array.isArray(variables.isbns)
-				? variables.isbns.map(String)
-				: variables.isbn
-					? [String(variables.isbn)]
-					: [];
+			const wanted = Array.isArray(variables.isbns) ? variables.isbns.map(String) : [];
 			const set = new Set(wanted);
 			const editions = BOOKS.filter((b) => b.isbn13 && set.has(b.isbn13)).map((book) => ({
 				isbn_13: book.isbn13,

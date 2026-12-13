@@ -155,7 +155,8 @@ const ISBNS_QUERY = `
 	}
 `;
 
-const cleanIsbn = (isbn: string): string => isbn.replace(/[^0-9Xx]/g, '').toUpperCase();
+export const cleanIsbn = (isbn: string | null | undefined): string =>
+	isbn ? isbn.replace(/[^0-9Xx]/g, '').toUpperCase() : '';
 
 const retryAfterMsOf = (res: Response, now = Date.now()): number => {
 	const retryAfter = Number(res.headers.get('retry-after'));
