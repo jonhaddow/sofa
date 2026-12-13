@@ -11,7 +11,8 @@ test('search, open a film and see its ratings and trailer', async ({ page }) => 
 	await expect(page.getByText('Film · 2024 · 1h 52m')).toBeVisible();
 	await expect(page.getByRole('link', { name: /IMDb\s*7\.8/ })).toBeVisible();
 	await expect(page.getByText('91%')).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Watch the trailer' })).toHaveAttribute(
+	await expect(page.getByRole('button', { name: 'Watch the trailer' })).toBeVisible();
+	await expect(page.getByRole('link', { name: /Open on YouTube/ })).toHaveAttribute(
 		'href',
 		'https://www.youtube.com/watch?v=fakeTrailer1'
 	);

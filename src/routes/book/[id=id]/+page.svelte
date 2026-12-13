@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { afterNavigate } from '$app/navigation';
 	import Poster from '#lib/components/Poster.svelte';
+	import { Button } from '#lib/components/ui/button/index.ts';
 	import { stayShowing } from '#lib/forms.ts';
-	import { formatVotes } from '#lib/titles.ts';
 	import type { BookStatus } from '#lib/server/lists.ts';
+	import { formatVotes } from '#lib/titles.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -13,19 +15,35 @@
 	let pending = $state<BookStatus | null | undefined>();
 	const status = $derived(pending === undefined ? data.status : pending);
 
+	afterNavigate(() => {
+		pending = undefined;
+	});
+
 	const colon = $derived(b.name.indexOf(': '));
 	const mainTitle = $derived(colon > 0 ? b.name.slice(0, colon) : b.name);
 	const subtitle = $derived(colon > 0 ? b.name.slice(colon + 2) : null);
 
 	const facts = $derived([b.year, b.pages ? `${b.pages} pages` : null].filter(Boolean));
 	const stars = (n: number) => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
+
+	const bookStates: { key: BookStatus; label: string }[] = [
+		{ key: 'want', label: 'Want' },
+		{ key: 'reading', label: 'Reading' },
+		{ key: 'read', label: 'Read' }
+	];
 </script>
 
 <svelte:head>
 	<title>{b.name} · Sofa</title>
 </svelte:head>
 
-<main class="page">
+{#if b.cover}
+	<div class="backdrop" aria-hidden="true">
+		<img src={b.cover} alt="" />
+	</div>
+{/if}
+
+<main class="page" class:over-backdrop={!!b.cover}>
 	<a class="back" href={list ? `/?listId=${list.id}${status === 'read' ? '&list=seen' : ''}` : '/'}>
 		{list ? list.name : 'Lists'}
 	</a>
@@ -33,193 +51,203 @@
 	{#if data.bookLists.length > 1 && list}
 		<div class="chips" aria-label="Choose book list">
 			{#each data.bookLists as l (l.id)}
+				{@const isCurrent = l.id === list.id}
+				{@const inList = isCurrent ? status !== null : l.listed}
 				<a
 					class="chip"
-					class:on={l.id === list.id}
+					class:on={isCurrent}
 					href="/book/{b.id}?list={l.id}"
 					data-sveltekit-replacestate
 				>
+					{#if inList}<span class="in-list" aria-hidden="true">✓</span>{/if}
 					{l.name}
 				</a>
 			{/each}
 		</div>
 	{/if}
 
-	<header>
-		<div class="poster"><Poster path={b.cover} name={b.name} width="w342" /></div>
-		<div class="heading">
-			<h1>{mainTitle}</h1>
-			{#if subtitle}<p class="subtitle">{subtitle}</p>{/if}
-			{#if b.author}<p class="author">{b.author}</p>{/if}
-			{#if facts.length}<p class="muted facts">{facts.join(' · ')}</p>{/if}
-			{#if b.genres.length}<p class="muted genres">{b.genres.join(', ')}</p>{/if}
-		</div>
-	</header>
+	<div class="detail-layout">
+		<div class="detail-lead">
+			<header class="hero">
+				<div class="poster"><Poster path={b.cover} name={b.name} width="w342" /></div>
+				<div class="heading">
+					<h1>{mainTitle}</h1>
+					{#if subtitle}<p class="subtitle">{subtitle}</p>{/if}
+					{#if b.author}<p class="author">{b.author}</p>{/if}
+					{#if facts.length}<p class="muted facts">{facts.join(' · ')}</p>{/if}
+					{#if b.genres.length}<p class="muted genres">{b.genres.join(', ')}</p>{/if}
+				</div>
+			</header>
 
-	{#if list}
-		<div class="actions" aria-busy={pending !== undefined}>
-			{#if status === null}
-				<form
-					method="POST"
-					action="?/bookStatus"
-					use:enhance={stayShowing(
-						() => pending,
-						(v) => (pending = v),
-						() => 'want' as const
-					)}
-				>
-					<input type="hidden" name="listId" value={list.id} />
-					<input type="hidden" name="id" value={b.id} />
-					<input type="hidden" name="status" value="want" />
-					<button class="listed">+ Want to read</button>
-				</form>
-			{:else if status === 'want'}
-				<form
-					method="POST"
-					action="?/bookStatus"
-					use:enhance={stayShowing(
-						() => pending,
-						(v) => (pending = v),
-						() => 'reading' as const
-					)}
-				>
-					<input type="hidden" name="listId" value={list.id} />
-					<input type="hidden" name="id" value={b.id} />
-					<input type="hidden" name="status" value="reading" />
-					<button class="listed on">Start reading</button>
-				</form>
-				<form
-					method="POST"
-					action="?/bookStatus"
-					use:enhance={stayShowing(
-						() => pending,
-						(v) => (pending = v),
-						() => 'read' as const
-					)}
-				>
-					<input type="hidden" name="listId" value={list.id} />
-					<input type="hidden" name="id" value={b.id} />
-					<input type="hidden" name="status" value="read" />
-					<button class="listed">Mark read</button>
-				</form>
-			{:else if status === 'reading'}
-				<form
-					method="POST"
-					action="?/bookStatus"
-					use:enhance={stayShowing(
-						() => pending,
-						(v) => (pending = v),
-						() => 'read' as const
-					)}
-				>
-					<input type="hidden" name="listId" value={list.id} />
-					<input type="hidden" name="id" value={b.id} />
-					<input type="hidden" name="status" value="read" />
-					<button class="listed on">Mark read</button>
-				</form>
-				<form
-					method="POST"
-					action="?/bookStatus"
-					use:enhance={stayShowing(
-						() => pending,
-						(v) => (pending = v),
-						() => 'want' as const
-					)}
-				>
-					<input type="hidden" name="listId" value={list.id} />
-					<input type="hidden" name="id" value={b.id} />
-					<input type="hidden" name="status" value="want" />
-					<button class="listed">Back to want</button>
-				</form>
-			{:else}
-				<form
-					method="POST"
-					action="?/bookStatus"
-					use:enhance={stayShowing(
-						() => pending,
-						(v) => (pending = v),
-						() => 'want' as const
-					)}
-				>
-					<input type="hidden" name="listId" value={list.id} />
-					<input type="hidden" name="id" value={b.id} />
-					<input type="hidden" name="status" value="want" />
-					<button class="listed on">✓ Read</button>
-				</form>
-			{/if}
-			{#if status !== null}
-				<form
-					method="POST"
-					action="?/remove"
-					use:enhance={stayShowing(
-						() => pending,
-						(v) => (pending = v),
-						() => null
-					)}
-				>
-					<input type="hidden" name="listId" value={list.id} />
-					<input type="hidden" name="kind" value="book" />
-					<input type="hidden" name="id" value={b.id} />
-					<button class="listed remove" aria-label="Remove {b.name} from {list.name}">
-						Remove
-					</button>
-				</form>
-			{/if}
-		</div>
-	{:else}
-		<p class="note"><a href="/">Create a Books list</a> to save this book.</p>
-	{/if}
-
-	{#if b.rating != null}
-		<section class="ratings" aria-label="Hardcover rating">
-			{#if b.slug}
-				<a class="score" href="https://hardcover.app/books/{b.slug}">
-					<span class="source">Hardcover</span>
-					<strong>★ {b.rating.toFixed(1)}</strong>
-					{#if b.ratingsCount}<span class="votes">{formatVotes(b.ratingsCount)}</span>{/if}
-				</a>
-			{:else}
-				<span class="score">
-					<span class="source">Hardcover</span>
-					<strong>★ {b.rating.toFixed(1)}</strong>
-					{#if b.ratingsCount}<span class="votes">{formatVotes(b.ratingsCount)}</span>{/if}
-				</span>
-			{/if}
-		</section>
-	{/if}
-
-	{#if b.description}
-		<section class="about">
-			<p>{b.description}</p>
-		</section>
-	{/if}
-
-	{#if b.reviews.length}
-		<section class="reviews" aria-labelledby="reviews-heading">
-			<h2 id="reviews-heading">Hardcover reviews</h2>
-			<ul class="review-list">
-				{#each b.reviews as r, i (`${r.username}-${i}`)}
-					<li class="card review">
-						<div class="review-head">
-							<strong>@{r.username}</strong>
-							{#if r.rating != null}
-								<span class="stars" aria-label="{r.rating} out of 5">{stars(r.rating)}</span>
-							{/if}
+			{#if list}
+				<div class="actions" aria-busy={pending !== undefined}>
+					{#if status === null}
+						<form
+							method="POST"
+							action="?/bookStatus"
+							class="full"
+							use:enhance={stayShowing(
+								() => pending,
+								(v) => (pending = v),
+								() => 'want' as const
+							)}
+						>
+							<input type="hidden" name="listId" value={list.id} />
+							<input type="hidden" name="id" value={b.id} />
+							<input type="hidden" name="status" value="want" />
+							<Button class="w-full uppercase tracking-[0.4px]">+ Want to read</Button>
+						</form>
+					{:else}
+						<div class="status-group" role="group" aria-label="Reading status">
+							{#each bookStates as s (s.key)}
+								<form
+									method="POST"
+									action="?/bookStatus"
+									use:enhance={stayShowing(
+										() => pending,
+										(v) => (pending = v),
+										() => s.key
+									)}
+								>
+									<input type="hidden" name="listId" value={list.id} />
+									<input type="hidden" name="id" value={b.id} />
+									<input type="hidden" name="status" value={s.key} />
+									<button
+										class="status-btn"
+										class:active={status === s.key}
+										aria-pressed={status === s.key}
+									>
+										{status === s.key ? `✓ ${s.label}` : s.label}
+									</button>
+								</form>
+							{/each}
 						</div>
-						<p>{r.text}</p>
-					</li>
-				{/each}
-			</ul>
-		</section>
-	{/if}
+						<form
+							method="POST"
+							action="?/remove"
+							class="remove-form"
+							use:enhance={stayShowing(
+								() => pending,
+								(v) => (pending = v),
+								() => null
+							)}
+						>
+							<input type="hidden" name="listId" value={list.id} />
+							<input type="hidden" name="kind" value="book" />
+							<input type="hidden" name="id" value={b.id} />
+							<Button variant="destructive" size="sm" aria-label="Remove {b.name} from {list.name}">
+								Remove from list
+							</Button>
+						</form>
+					{/if}
+				</div>
+			{:else}
+				<p class="note"><a href="/">Create a Books list</a> to save this book.</p>
+			{/if}
+
+			{#if b.rating != null}
+				<section class="ratings" aria-label="Hardcover rating">
+					{#if b.slug}
+						<a class="score" href="https://hardcover.app/books/{b.slug}">
+							<span class="source">Hardcover</span>
+							<strong>★ {b.rating.toFixed(1)}</strong>
+							{#if b.ratingsCount}<span class="votes">{formatVotes(b.ratingsCount)}</span>{/if}
+						</a>
+					{:else}
+						<span class="score">
+							<span class="source">Hardcover</span>
+							<strong>★ {b.rating.toFixed(1)}</strong>
+							{#if b.ratingsCount}<span class="votes">{formatVotes(b.ratingsCount)}</span>{/if}
+						</span>
+					{/if}
+				</section>
+			{/if}
+		</div>
+
+		<div class="detail-body">
+			{#if b.description}
+				<section class="about">
+					<p>{b.description}</p>
+				</section>
+			{/if}
+
+			{#if b.reviews.length}
+				<section class="reviews" aria-labelledby="reviews-heading">
+					<h2 id="reviews-heading">Hardcover reviews</h2>
+					<ul class="review-list">
+						{#each b.reviews as r, i (`${r.username}-${i}`)}
+							<li class="card review">
+								<div class="review-head">
+									<strong>@{r.username}</strong>
+									{#if r.rating != null}
+										<span class="stars" aria-label="{r.rating} out of 5">{stars(r.rating)}</span>
+									{/if}
+								</div>
+								<p>{r.text}</p>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
+		</div>
+	</div>
 </main>
 
 <style>
-	header {
+	/* Soft blurred cover wash behind the book hero, matching Film/TV backdrops. */
+	.backdrop {
+		position: absolute;
+		inset: 0 0 auto;
+		height: calc(260px + env(safe-area-inset-top));
+		overflow: hidden;
+		z-index: -1;
+	}
+	.backdrop img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		filter: blur(28px) saturate(1.2);
+		scale: 1.15;
+		mask-image: linear-gradient(
+			to bottom,
+			rgb(0 0 0 / 0.45) 0%,
+			rgb(0 0 0 / 0.2) 60%,
+			transparent 100%
+		);
+	}
+	.over-backdrop .back {
+		color: var(--ink);
+		padding: 0 12px;
+		min-height: 36px;
+		border-radius: 999px;
+		background: rgb(11 11 13 / 0.65);
+		backdrop-filter: blur(12px);
+		-webkit-backdrop-filter: blur(12px);
+		box-shadow: var(--shadow);
+	}
+	.in-list {
+		margin-right: 5px;
+		color: var(--accent);
+	}
+	.chip.on .in-list {
+		color: inherit;
+	}
+	.detail-layout,
+	.detail-lead,
+	.detail-body {
+		display: flex;
+		flex-direction: column;
+		gap: 20px;
+	}
+	.hero {
 		display: grid;
-		grid-template-columns: 112px minmax(0, 1fr);
+		grid-template-columns: 120px minmax(0, 1fr);
 		gap: 16px;
-		align-items: start;
+		align-items: center;
+	}
+	.poster {
+		box-shadow: 0 10px 28px rgb(0 0 0 / 0.4);
+		border-radius: var(--radius-sm);
 	}
 	.heading {
 		display: flex;
@@ -228,10 +256,9 @@
 		min-width: 0;
 	}
 	h1 {
-		font-size: 34px;
-		line-height: 0.98;
+		font-size: clamp(28px, 7.5vw, 38px);
+		line-height: 0.96;
 		overflow-wrap: break-word;
-		hyphens: auto;
 	}
 	.subtitle {
 		font-size: 14px;
@@ -249,57 +276,88 @@
 	}
 	.actions {
 		display: flex;
-		flex-wrap: wrap;
-		gap: 10px;
+		flex-direction: column;
+		gap: 8px;
 	}
-	.actions form {
-		flex: 1 1 120px;
-	}
-	.listed {
+	.full {
 		width: 100%;
-		min-height: 48px;
-		padding: 0 14px;
-		border: 1.5px solid var(--field);
+	}
+	.status-group {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 4px;
+		padding: 4px;
 		border-radius: var(--radius);
 		background: var(--card);
-		color: var(--ink);
-		font-size: 15px;
-		font-weight: 700;
-		cursor: pointer;
+		box-shadow: var(--shadow);
 	}
-	.listed.on {
-		border-color: var(--accent);
+	.status-group form {
+		display: flex;
+	}
+	.status-btn {
+		flex: 1;
+		min-height: 42px;
+		padding: 0 8px;
+		border: 0;
+		border-radius: calc(var(--radius) - 3px);
+		background: transparent;
+		color: var(--muted);
+		font-size: 13px;
+		font-weight: 700;
+		letter-spacing: 0.4px;
+		text-transform: uppercase;
+		cursor: pointer;
+		transition:
+			background-color 0.15s,
+			color 0.15s,
+			opacity 0.1s;
+	}
+	.status-btn:hover {
+		color: var(--ink);
+	}
+	.status-btn:active {
+		opacity: 0.7;
+	}
+	.status-btn.active {
 		background: var(--accent);
 		color: var(--on-accent);
 	}
-	.listed.remove {
-		color: var(--muted);
+	.remove-form {
+		align-self: flex-start;
 	}
 	.ratings {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 10px;
+		gap: 8px;
 	}
 	.score {
-		display: inline-flex;
+		display: grid;
+		grid-template-columns: auto auto;
 		align-items: baseline;
-		gap: 8px;
-		padding: 10px 14px;
+		column-gap: 6px;
+		padding: 8px 14px;
 		border-radius: var(--radius);
 		background: var(--card);
 		box-shadow: var(--shadow);
 		text-decoration: none;
+		transition: background-color 0.12s;
+	}
+	a.score:hover {
+		background: var(--card-hover);
 	}
 	.source {
-		font-size: 13px;
+		grid-column: 1 / -1;
+		font-size: 12px;
+		font-weight: 700;
 		color: var(--muted);
 	}
 	.score strong {
-		font-size: 17px;
+		font-size: 20px;
+		font-weight: 800;
 		color: var(--accent);
 	}
 	.votes {
-		font-size: 13px;
+		font-size: 12px;
 		color: var(--muted);
 	}
 	.about {
@@ -342,5 +400,21 @@
 		line-height: 1.5;
 		color: var(--ink);
 		white-space: pre-line;
+	}
+
+	@media (min-width: 960px) {
+		.detail-layout {
+			display: grid;
+			grid-template-columns: 320px minmax(0, 1fr);
+			gap: 32px;
+			align-items: start;
+		}
+		.hero {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 14px;
+		}
+		.hero .poster {
+			width: 220px;
+		}
 	}
 </style>

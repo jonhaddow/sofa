@@ -45,17 +45,22 @@
 	<ul class="list">
 		{#each seasons as s (s.number)}
 			{@const seen = watchedBySeason[s.number] ?? 0}
+			{@const done = seen >= s.episodes && s.episodes > 0}
+			{@const pct = s.episodes > 0 ? Math.min(100, Math.round((seen / s.episodes) * 100)) : 0}
 			<li>
 				<a href="/tv/{show}/season/{s.number}?list={listId}">
-					<span>{s.name}</span>
-					<span class="muted" class:done={seen >= s.episodes}>
-						{seen >= s.episodes
-							? '✓ Watched'
-							: seen
-								? `${seen} of ${s.episodes}`
-								: `${s.episodes} episodes`}
-						<span class="go" aria-hidden="true">→</span>
+					<span class="row">
+						<span>{s.name}</span>
+						<span class="muted" class:done>
+							{done ? '✓ Watched' : seen ? `${seen} of ${s.episodes}` : `${s.episodes} episodes`}
+							<span class="go" aria-hidden="true">→</span>
+						</span>
 					</span>
+					{#if seen > 0}
+						<span class="bar" aria-hidden="true">
+							<span class="fill" class:done style:width="{pct}%"></span>
+						</span>
+					{/if}
 				</a>
 			</li>
 		{/each}
@@ -87,13 +92,39 @@
 	}
 	.list a {
 		display: flex;
-		justify-content: space-between;
-		gap: 12px;
+		flex-direction: column;
+		gap: 8px;
 		padding: 14px 16px;
 		text-decoration: none;
 		font-weight: 700;
+		transition: background-color 0.12s;
+	}
+	.list a:hover {
+		background: var(--card);
+	}
+	.row {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 12px;
 	}
 	.done {
 		color: var(--good);
+	}
+	.bar {
+		height: 3px;
+		border-radius: 999px;
+		background: var(--line);
+		overflow: hidden;
+	}
+	.fill {
+		display: block;
+		height: 100%;
+		border-radius: 999px;
+		background: var(--accent);
+		transition: width 0.25s ease-out;
+	}
+	.fill.done {
+		background: var(--good);
 	}
 </style>

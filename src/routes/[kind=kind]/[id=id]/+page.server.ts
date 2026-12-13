@@ -22,13 +22,19 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
 		services(locals.db)
 	]);
 
+	const listedIds = new Set(refreshed.map((r) => r.listId));
 	const matchingLists = allLists
 		.filter((l) => l.kind === title.kind)
-		.map((l) => ({ id: l.id, name: l.name, shared: l.ownerId === null }));
+		.map((l) => ({
+			id: l.id,
+			name: l.name,
+			shared: l.ownerId === null,
+			listed: listedIds.has(l.id)
+		}));
 	const askedId = Number(url.searchParams.get('list')) || null;
 	const activeList =
 		(askedId ? matchingLists.find((l) => l.id === askedId) : null) ??
-		matchingLists.find((l) => refreshed.some((r) => r.listId === l.id)) ??
+		matchingLists.find((l) => l.listed) ??
 		matchingLists[0] ??
 		null;
 
