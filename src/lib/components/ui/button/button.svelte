@@ -10,14 +10,15 @@
 		variants: {
 			variant: {
 				default: 'bg-primary text-primary-foreground',
-				outline: 'border-foreground bg-background',
-				secondary: 'bg-secondary text-secondary-foreground',
+				outline: 'border-input bg-background text-foreground hover:bg-secondary/60',
+				secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
+				ghost: 'bg-transparent text-muted-foreground hover:text-foreground active:bg-secondary/60',
 				// Remove, sign out: quiet red text, so it doesn't outweigh the actions above it.
 				destructive: 'bg-transparent text-destructive active:bg-destructive/10'
 			},
 			size: {
 				default: 'min-h-12 px-[18px] text-[15px]',
-				sm: 'min-h-11 px-3'
+				sm: 'min-h-11 px-3.5 text-[14px]'
 			}
 		},
 		defaultVariants: {

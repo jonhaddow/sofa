@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { bookPath } from '#lib/books.ts';
 	import Poster from '#lib/components/Poster.svelte';
+	import Sheet from '#lib/components/Sheet.svelte';
 	import { stayShowing } from '#lib/forms.ts';
 	import { MEDIA_KINDS, MEDIA_LABELS, titlePath, type MediaKind } from '#lib/titles.ts';
 	import { SvelteMap } from 'svelte/reactivity';
@@ -14,6 +15,10 @@
 	// Added or removed on the tap, before the server answers.
 	const adding = new SvelteMap<string, boolean>();
 	let picker = $state<SearchResult | null>(null);
+	let pickerOpen = $state(false);
+	const currentPicker = $derived(
+		picker ? (data.results.find((r) => r.id === picker!.id) ?? picker) : null
+	);
 
 	let text = $state(page.url.searchParams.get('q') ?? '');
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -150,7 +155,10 @@
 							class="add"
 							class:on={isListed}
 							aria-label="Choose list for {t.name}"
-							onclick={() => (picker = t)}
+							onclick={() => {
+								picker = t;
+								pickerOpen = true;
+							}}
 						>
 							{isListed ? '✓' : '+'}
 						</button>
@@ -161,52 +169,36 @@
 	{/if}
 </main>
 
-{#if picker}
-	{@const current = data.results.find((r) => r.id === picker!.id) ?? picker}
-	<div
-		class="sheet-backdrop"
-		role="presentation"
-		onclick={(e) => {
-			if (e.target === e.currentTarget) picker = null;
-		}}
-	>
-		<div class="sheet" role="dialog" aria-modal="true" aria-label="Choose list">
-			<div class="sheet-head">
-				<h2>Add to list</h2>
-				<button type="button" class="close" onclick={() => (picker = null)} aria-label="Close">
-					✕
-				</button>
-			</div>
-			<p class="muted">{current.name}</p>
-			<ul class="list picker-lists">
-				{#each data.matchingLists as l (l.id)}
-					{@const key = `${current.kind}-${current.id}-${l.id}`}
-					{@const on = adding.get(key) ?? current.listIds.includes(l.id)}
-					<li>
-						<span class="text">
-							<strong>{l.name}</strong>
-							<span class="muted">{l.shared ? 'Shared' : 'Private'}</span>
-						</span>
-						<form
-							method="POST"
-							action={current.listIds.includes(l.id) ? '?/remove' : '?/add'}
-							use:enhance={stayShowing(
-								() => adding.get(key),
-								(v) => (v === undefined ? adding.delete(key) : adding.set(key, v)),
-								() => !current.listIds.includes(l.id)
-							)}
-						>
-							<input type="hidden" name="listId" value={l.id} />
-							<input type="hidden" name="kind" value={current.kind} />
-							<input type="hidden" name="id" value={current.id} />
-							<button class="chip" class:on>{on ? '✓ Added' : '+ Add'}</button>
-						</form>
-					</li>
-				{/each}
-			</ul>
-		</div>
-	</div>
-{/if}
+<Sheet bind:open={pickerOpen} title="Add to list" description={currentPicker?.name}>
+	{#if currentPicker}
+		<ul class="list picker-lists">
+			{#each data.matchingLists as l (l.id)}
+				{@const key = `${currentPicker.kind}-${currentPicker.id}-${l.id}`}
+				{@const on = adding.get(key) ?? currentPicker.listIds.includes(l.id)}
+				<li>
+					<span class="text">
+						<strong>{l.name}</strong>
+						<span class="muted">{l.shared ? 'Shared' : 'Private'}</span>
+					</span>
+					<form
+						method="POST"
+						action={currentPicker.listIds.includes(l.id) ? '?/remove' : '?/add'}
+						use:enhance={stayShowing(
+							() => adding.get(key),
+							(v) => (v === undefined ? adding.delete(key) : adding.set(key, v)),
+							() => !currentPicker.listIds.includes(l.id)
+						)}
+					>
+						<input type="hidden" name="listId" value={l.id} />
+						<input type="hidden" name="kind" value={currentPicker.kind} />
+						<input type="hidden" name="id" value={currentPicker.id} />
+						<button class="chip" class:on>{on ? '✓ Added' : '+ Add'}</button>
+					</form>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+</Sheet>
 
 <style>
 	.segments.three {
@@ -271,39 +263,6 @@
 	}
 	.text .muted {
 		font-size: 14px;
-	}
-	.sheet-backdrop {
-		position: fixed;
-		inset: 0;
-		background: rgb(0 0 0 / 0.72);
-		display: flex;
-		align-items: flex-end;
-		justify-content: center;
-		z-index: 40;
-	}
-	.sheet {
-		width: 100%;
-		max-width: 520px;
-		background: var(--card);
-		border-top: 1px solid var(--field);
-		border-radius: 14px 14px 0 0;
-		padding: 18px 16px calc(24px + env(safe-area-inset-bottom));
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-	}
-	.sheet-head {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-	}
-	.close {
-		border: 0;
-		background: transparent;
-		color: var(--muted);
-		font-size: 18px;
-		padding: 6px 10px;
-		cursor: pointer;
 	}
 	.picker-lists li {
 		display: flex;

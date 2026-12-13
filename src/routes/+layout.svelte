@@ -39,16 +39,17 @@
 	});
 
 	// A tapped link or Back to another page: if its data takes over 100ms, its skeleton
-	// shows meanwhile.
-	let loading = $state(false);
+	// shows meanwhile, shaped for the destination page.
+	let loadingPath = $state<string | null>(null);
 	$effect(() => {
 		const { to, type } = navigating;
 		if (!to || (type !== 'link' && type !== 'popstate')) return;
 		if (to.url.pathname === page.url.pathname) return;
-		const timer = setTimeout(() => (loading = true), 100);
+		const dest = to.url.pathname;
+		const timer = setTimeout(() => (loadingPath = dest), 100);
 		return () => {
 			clearTimeout(timer);
-			loading = false;
+			loadingPath = null;
 		};
 	});
 
@@ -98,14 +99,6 @@
 
 <svelte:document onvisibilitychange={onVisible} />
 
-<div class="scroll" tabindex="-1" bind:this={scroller}>
-	{#if loading}
-		<Skeleton />
-	{:else}
-		{@render children()}
-	{/if}
-</div>
-
 {#if data.user}
 	<!-- Each tab's code loads straight away, so the first tap only waits for data. -->
 	<nav class="tabs" aria-label="Main" data-sveltekit-preload-code="eager">
@@ -140,6 +133,14 @@
 	</nav>
 {/if}
 
+<div class="scroll" tabindex="-1" bind:this={scroller}>
+	{#if loadingPath}
+		<Skeleton path={loadingPath} />
+	{:else}
+		{@render children()}
+	{/if}
+</div>
+
 <style>
 	.scroll {
 		position: relative;
@@ -156,6 +157,7 @@
 		view-transition-name: tabs;
 		position: absolute;
 		inset: auto 0 0;
+		z-index: 10;
 		height: calc(var(--tabs) + env(safe-area-inset-bottom));
 		padding-bottom: env(safe-area-inset-bottom);
 		background: color-mix(in srgb, var(--bg) 85%, transparent);
@@ -208,5 +210,56 @@
 	}
 	nav a.active {
 		color: var(--accent);
+	}
+
+	/* Laptops: a top masthead aligned with .page (960px - 64px padding = 896px -> 448px half). */
+	@media (min-width: 960px) {
+		nav {
+			position: static;
+			z-index: auto;
+			flex: none;
+			height: 60px;
+			padding: 0 max(32px, calc(50% - 448px));
+			display: flex;
+			align-items: center;
+			gap: 28px;
+			border-top: 0;
+			border-bottom: 1px solid var(--line);
+			background: var(--bg);
+			backdrop-filter: none;
+			-webkit-backdrop-filter: none;
+		}
+		nav::before {
+			content: 'Sofa';
+			margin-right: auto;
+			font-family: var(--display);
+			font-size: 30px;
+			font-weight: 800;
+			letter-spacing: 0.5px;
+			text-transform: uppercase;
+			line-height: 1;
+			color: var(--accent);
+		}
+		nav a {
+			flex-direction: row;
+			gap: 6px;
+			height: 100%;
+			font-size: 12px;
+			letter-spacing: 0.8px;
+		}
+		nav a:hover {
+			color: var(--ink);
+		}
+		nav a.active:hover {
+			color: var(--accent);
+		}
+		nav a::before {
+			top: auto;
+			bottom: -1px;
+			width: 100%;
+		}
+		.icon {
+			display: none;
+		}
 	}
 </style>

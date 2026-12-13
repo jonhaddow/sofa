@@ -22,7 +22,10 @@ test('search, open a film and see its ratings and trailer', async ({ page }) => 
 	await expect(page.getByRole('searchbox')).toHaveValue('light');
 	await page.getByRole('link', { name: /The Long Light/ }).click();
 	await page.getByRole('link', { name: 'Together · Films', exact: true }).click();
-	await expect(page.getByRole('heading', { name: 'Watchlist' })).toBeVisible();
+	await expect(page.getByRole('link', { name: /^Watchlist/ })).toHaveAttribute(
+		'aria-current',
+		'page'
+	);
 });
 
 test('a show that is still running', async ({ page }) => {

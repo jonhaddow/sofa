@@ -5,7 +5,11 @@ test('create a private book list, search Hardcover, read reviews, track reading 
 	page
 }) => {
 	await open(page, '/');
-	await page.getByRole('button', { name: '+ List' }).click();
+	await page.getByRole('button', { name: /Together · TV/ }).click();
+	await page
+		.getByRole('dialog', { name: 'Lists' })
+		.getByRole('button', { name: '+ New list' })
+		.click();
 	const dialog = page.getByRole('dialog', { name: 'New list' });
 	await dialog.getByLabel('Name').fill('My Books');
 	await dialog.getByRole('button', { name: 'Books' }).click();
@@ -13,7 +17,10 @@ test('create a private book list, search Hardcover, read reviews, track reading 
 	await dialog.getByRole('button', { name: 'Create list' }).click();
 
 	await expect(page.getByRole('button', { name: /My Books/ })).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'Want to read' })).toBeVisible();
+	await expect(page.getByRole('link', { name: /^Want to read/ })).toHaveAttribute(
+		'aria-current',
+		'page'
+	);
 
 	// Search books and open a book detail page with Hardcover ratings & reviews.
 	await open(page, '/search?kind=book&q=glass');
@@ -39,7 +46,7 @@ test('create a private book list, search Hardcover, read reviews, track reading 
 	await expect(page.getByRole('region', { name: 'Reading' })).toHaveCount(0);
 
 	// Now appears on Read.
-	await page.getByRole('link', { name: 'Read', exact: true }).click();
+	await page.getByRole('link', { name: /^Read/ }).click();
 	await expect(page.getByRole('link', { name: /The Glass Library/ })).toBeVisible();
 
 	// Rename the list from Settings.

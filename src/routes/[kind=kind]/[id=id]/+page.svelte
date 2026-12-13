@@ -201,6 +201,13 @@
 	}
 	.over-backdrop .back {
 		color: var(--ink);
+		padding: 0 12px;
+		min-height: 36px;
+		border-radius: 999px;
+		background: rgb(11 11 13 / 0.6);
+		backdrop-filter: blur(12px);
+		-webkit-backdrop-filter: blur(12px);
+		box-shadow: var(--shadow);
 	}
 	header {
 		display: grid;

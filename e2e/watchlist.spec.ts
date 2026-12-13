@@ -35,7 +35,7 @@ test('pick services, add from search and a title page, switch lists, filter, rem
 
 	await page.getByRole('button', { name: /Together · TV/ }).click();
 	await page
-		.getByRole('dialog', { name: 'Switch list' })
+		.getByRole('dialog', { name: 'Lists' })
 		.getByRole('link', { name: /Together · Films/ })
 		.click();
 	await expect(grid.getByRole('link')).toHaveText([/The Long Light/]);
@@ -70,8 +70,8 @@ test('mark a film seen, find it on Seen, and put it back', async ({ page }) => {
 
 	await open(page, '/?listId=2');
 	await expect(page.getByRole('link', { name: 'The Long Light' })).toHaveCount(0);
-	await page.getByRole('link', { name: 'Seen' }).click();
-	await expect(page.getByRole('heading', { name: 'Seen' })).toBeVisible();
+	await page.getByRole('link', { name: /^Seen/ }).click();
+	await expect(page.getByRole('link', { name: /^Seen/ })).toHaveAttribute('aria-current', 'page');
 	await page.getByRole('link', { name: /The Long Light/ }).click();
 
 	// Seen by mistake: back to the watchlist.
