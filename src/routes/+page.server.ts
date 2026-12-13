@@ -50,6 +50,7 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 			genres: [],
 			on: null,
 			total: 0,
+			counts: { active: 0, seen: 0 },
 			hasServices: ours.length > 0,
 			items: []
 		};
@@ -70,7 +71,9 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 
 	const ourIds = new Set(ours.map((s) => s.id));
 	const day = today();
-	const rows = all.filter((r) => isItemDone(r, kind, day) === seen);
+	const activeRows = all.filter((r) => !isItemDone(r, kind, day));
+	const seenRows = all.filter((r) => isItemDone(r, kind, day));
+	const rows = seen ? seenRows : activeRows;
 	if (seen) {
 		rows.sort((a, b) =>
 			(b.seenAt ?? b.watchedAt ?? '').localeCompare(a.seenAt ?? a.watchedAt ?? '')
@@ -149,6 +152,7 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 		genres: seen ? [] : [...new Set(rows.flatMap((r) => r.genres))].sort(),
 		on,
 		total: rows.length,
+		counts: { active: activeRows.length, seen: seenRows.length },
 		hasServices: ours.length > 0,
 		items
 	};

@@ -4,9 +4,21 @@
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities);
+@import 'tw-animate-css';
 @import 'shadcn-svelte/tailwind.css';
 /* The headings' font. Imported here, not in +layout.svelte: the package has no types. */
 @import '@fontsource-variable/big-shoulders-display';
+
+@custom-variant data-open {
+	&:where([data-state='open'], [data-open]:not([data-open='false'])) {
+		@slot;
+	}
+}
+@custom-variant data-closed {
+	&:where([data-state='closed'], [data-closed]:not([data-closed='false'])) {
+		@slot;
+	}
+}
 
 /* The components' colour names, mapped onto the app's own. */
 @theme inline {
@@ -16,6 +28,11 @@
 	--color-primary-foreground: var(--on-accent);
 	--color-secondary: var(--line);
 	--color-secondary-foreground: var(--ink);
+	--color-muted: var(--surface-raised);
+	--color-muted-foreground: var(--muted);
+	--color-popover: var(--card);
+	--color-popover-foreground: var(--ink);
+	--color-border: var(--line);
 	--color-destructive: var(--over);
 	--color-input: var(--field);
 	--color-ring: var(--ink);
@@ -26,25 +43,27 @@
 		/* Late-night TV guide: always dark, with a signal-yellow accent. Big
 		   condensed headings (--display) over a plain sans, and tight corners. */
 		--bg: #0b0b0d;
-		--card: #16161a;
+		--card: #151519;
+		--card-hover: #1c1c22;
+		--surface-raised: #1e1e25;
 		--ink: #f2efe6;
 		--accent: #e4f542;
 		/* Text on an --accent background (primary buttons, chosen options). */
 		--on-accent: #0b0b0d;
-		--muted: #8f8c96;
-		--line: #26252c;
-		--field: #3b3a42;
+		--muted: #928f9a;
+		--line: #25242c;
+		--field: #393842;
 		--over: #ff6b5e;
 		--good: #7ddc9a;
-		--note-bg: #22250d;
+		--note-bg: #21240e;
 		--note-ink: var(--accent);
 		--alert-bg: #3a1512;
 		--alert-ink: #ffb0a6;
 		/* Posters with no image. */
-		--poster: #1f1e24;
-		--radius: 6px;
+		--poster: #1f1e25;
+		--radius: 8px;
 		/* Things inside a card or button: posters, logos, badges. */
-		--radius-sm: 4px;
+		--radius-sm: 5px;
 		--display: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
 		/* The tab bar's height, not counting the iPhone's home bar below it. */
 		--tabs: 60px;
@@ -93,22 +112,22 @@
 	}
 
 	.page {
-		max-width: 480px;
+		max-width: 520px;
 		margin: 0 auto;
 		/* Below the iPhone's status bar: the app runs full screen (viewport-fit=cover). */
-		padding: calc(28px + env(safe-area-inset-top)) 16px
+		padding: calc(20px + env(safe-area-inset-top)) 16px
 			calc(var(--tabs) + 32px + env(safe-area-inset-bottom));
 		display: flex;
 		flex-direction: column;
 		gap: 20px;
 	}
 
-	/* Laptops: more width, for pages laid out in columns. */
+	/* Laptops: top nav bar, wider column so poster grids and detail pages breathe. */
 	@media (min-width: 960px) {
-		.page.wide {
-			max-width: 1040px;
-			padding: 40px 32px 48px;
-			gap: 24px 32px;
+		.page {
+			max-width: 960px;
+			padding: 32px 32px 56px;
+			gap: 24px;
 		}
 	}
 
@@ -122,7 +141,7 @@
 	}
 
 	h1 {
-		font-size: 46px;
+		font-size: 44px;
 	}
 
 	h2 {
@@ -193,27 +212,36 @@
 		font-size: 15px;
 	}
 
-	/* "← Back" in the headings' type and the accent. The arrow is decoration,
-	   so the link's name is just its text. */
+	/* "← Back": crisp sans link so it doesn't shout over the page title.
+	   The arrow is decoration, so the link's name is just its text. */
 	.back {
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
 		min-height: 44px;
-		color: var(--accent);
+		color: var(--muted);
 		text-decoration: none;
-		font-family: var(--display);
-		font-weight: 800;
-		font-size: 19px;
-		letter-spacing: 0.5px;
-		text-transform: uppercase;
+		font-weight: 600;
+		font-size: 14px;
 		align-self: flex-start;
+		transition:
+			color 0.15s,
+			opacity 0.1s;
+	}
+
+	.back:hover {
+		color: var(--ink);
+	}
+
+	.back:active {
+		opacity: 0.65;
 	}
 
 	.back::before {
 		content: '←' / '';
-		font-family: system-ui, sans-serif;
-		font-size: 18px;
+		color: var(--accent);
+		font-size: 16px;
+		line-height: 1;
 	}
 
 	/* A forward arrow at the end of a row that opens a page. */
@@ -239,7 +267,7 @@
 		min-height: 44px;
 		font-weight: 700;
 		font-size: 13px;
-		letter-spacing: 1px;
+		letter-spacing: 0.8px;
 		text-transform: uppercase;
 		color: var(--muted);
 		text-decoration: none;
@@ -264,7 +292,7 @@
 		outline-offset: 2px;
 	}
 
-	/* Tappable pills: rooms, how often. .on, or a checked input inside, fills it in. */
+	/* Tappable filter pills. .on, or a checked input inside, fills it in. */
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
@@ -283,7 +311,7 @@
 		color: var(--ink);
 		font-size: 13px;
 		font-weight: 700;
-		letter-spacing: 0.8px;
+		letter-spacing: 0.6px;
 		text-transform: uppercase;
 		text-decoration: none;
 		cursor: pointer;
@@ -292,7 +320,10 @@
 	/* Pressed: dims for a moment. */
 	.segments > *,
 	.chip {
-		transition: opacity 0.1s;
+		transition:
+			opacity 0.1s,
+			background-color 0.15s,
+			border-color 0.15s;
 	}
 	.segments > :active,
 	.chip:active {
@@ -325,6 +356,7 @@
 		background: var(--note-bg);
 		color: var(--ink);
 		padding: 12px 14px;
+		border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 		font-size: 15px;
 	}
 
@@ -340,13 +372,13 @@
 /* Grey shapes where something is still loading (Skeleton). */
 .bone {
 	display: block;
-	border-radius: 8px;
+	border-radius: var(--radius);
 	background: var(--line);
 	animation: 1.2s ease-in-out infinite alternate pulse;
 }
 @keyframes pulse {
 	to {
-		opacity: 0.5;
+		opacity: 0.45;
 	}
 }
 @media (prefers-reduced-motion: reduce) {

@@ -5,6 +5,8 @@
 	import { bookPath } from '#lib/books.ts';
 	import EpisodeCheck from '#lib/components/EpisodeCheck.svelte';
 	import Poster from '#lib/components/Poster.svelte';
+	import Sheet from '#lib/components/Sheet.svelte';
+	import { Button } from '#lib/components/ui/button/index.ts';
 	import {
 		episodeCode,
 		imageUrl,
@@ -17,7 +19,8 @@
 
 	let { data }: PageProps = $props();
 
-	let sheet = $state<'closed' | 'switch' | 'new'>('closed');
+	let switchOpen = $state(false);
+	let newOpen = $state(false);
 	let newKind = $state<MediaKind>('book');
 	let newShared = $state(false);
 
@@ -44,12 +47,12 @@
 	const stateTabs = $derived(
 		isBook
 			? [
-					{ list: null, label: 'Want to read' },
-					{ list: 'seen', label: 'Read' }
+					{ list: null, label: 'Want to read', count: data.counts.active },
+					{ list: 'seen', label: 'Read', count: data.counts.seen }
 				]
 			: [
-					{ list: null, label: 'Watchlist' },
-					{ list: 'seen', label: 'Seen' }
+					{ list: null, label: 'Watchlist', count: data.counts.active },
+					{ list: 'seen', label: 'Seen', count: data.counts.seen }
 				]
 	);
 
@@ -59,6 +62,11 @@
 			? bookPath(item.id, active.id)
 			: `${titlePath({ kind: item.kind, id: item.id })}?list=${active.id}`;
 	}
+
+	function openNewList() {
+		switchOpen = false;
+		newOpen = true;
+	}
 </script>
 
 <svelte:head>
@@ -66,46 +74,66 @@
 </svelte:head>
 
 <main class="page">
-	<div class="switcher-row">
-		{#if active}
+	{#if !active}
+		<section class="card empty">
+			<h1>Sofa</h1>
+			<p>No lists yet.</p>
+			<p class="muted">Create a list for films, TV shows or books.</p>
+			<Button type="button" onclick={() => (newOpen = true)}>+ New list</Button>
+		</section>
+	{:else}
+		<header class="masthead">
 			<button
 				type="button"
 				class="list-trigger"
 				aria-haspopup="dialog"
-				aria-expanded={sheet === 'switch'}
-				onclick={() => (sheet = 'switch')}
+				aria-expanded={switchOpen}
+				onclick={() => (switchOpen = true)}
 			>
-				<span class="dot {active.kind}" aria-hidden="true"></span>
-				<span class="trigger-name">{active.name}</span>
-				<span class="badge" class:shared={active.shared}>
-					{active.shared ? 'Shared' : 'Private'}
+				<span class="trigger-main">
+					<span class="dot {active.kind}" aria-hidden="true"></span>
+					<span class="trigger-name">{active.name}</span>
 				</span>
-				<span class="caret" aria-hidden="true">▾</span>
+				<span class="trigger-meta">
+					<span class="badge" class:shared={active.shared}>
+						{active.shared ? 'Shared' : 'Private'}
+					</span>
+					<svg
+						class="chevron"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2.2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						<path d="m7 10 5 5 5-5" />
+					</svg>
+				</span>
 			</button>
-		{/if}
-		<button type="button" class="new-btn" onclick={() => (sheet = 'new')}>+ List</button>
-	</div>
 
-	{#if !active}
-		<section class="card empty">
-			<p>No lists yet.</p>
-			<p class="muted">Create a list for films, TV shows or books.</p>
-			<button type="button" class="chip on" onclick={() => (sheet = 'new')}>+ New list</button>
-		</section>
-	{:else}
-		<nav class="lists" aria-label="List state" data-sveltekit-reset="false">
-			{#each stateTabs as l (l.label)}
-				{#if !!l.list === data.seen}
-					<h1>{l.label}</h1>
-				{:else}
-					<a href={href({ list: l.list })} data-sveltekit-replacestate>{l.label}</a>
-				{/if}
-			{/each}
-		</nav>
+			<nav class="state-tabs" aria-label="List state" data-sveltekit-reset="false">
+				{#each stateTabs as l (l.label)}
+					{@const current = !!l.list === data.seen}
+					<a
+						href={href({ list: l.list })}
+						class:current
+						aria-current={current ? 'page' : undefined}
+						data-sveltekit-replacestate
+					>
+						<span>{l.label}</span>
+						{#if l.count > 0}
+							<span class="tab-count">{l.count}</span>
+						{/if}
+					</a>
+				{/each}
+			</nav>
+		</header>
 
 		{#if !data.total && data.seen}
 			<section class="card empty">
-				<p>{isBook ? 'Nothing read yet.' : 'Nothing seen yet.'}</p>
+				<p class="empty-title">{isBook ? 'Nothing read yet.' : 'Nothing seen yet.'}</p>
 				<p class="muted">
 					{#if isBook}
 						Books go here once you mark them read.
@@ -118,7 +146,7 @@
 			</section>
 		{:else if !data.total}
 			<section class="card empty">
-				<p>Nothing here yet.</p>
+				<p class="empty-title">Nothing here yet.</p>
 				<p class="muted">
 					{#if isBook}
 						Search for books or import your Goodreads library.
@@ -128,9 +156,11 @@
 					{/if}
 				</p>
 				<div class="empty-actions">
-					<a class="chip on" href="/search?kind={active.kind}">Search</a>
+					<Button href="/search?kind={active.kind}">Search</Button>
 					{#if isBook}
-						<a class="chip" href="/import?listId={active.id}">Import Goodreads CSV</a>
+						<Button variant="outline" href="/import?listId={active.id}">
+							Import Goodreads CSV
+						</Button>
 					{/if}
 				</div>
 			</section>
@@ -186,7 +216,7 @@
 									<input type="hidden" name="listId" value={active.id} />
 									<input type="hidden" name="id" value={b.id} />
 									<input type="hidden" name="status" value="read" />
-									<button class="chip">Done</button>
+									<Button size="sm" variant="outline">Done</Button>
 								</form>
 							</li>
 						{/each}
@@ -297,121 +327,127 @@
 	{/if}
 </main>
 
-{#if sheet !== 'closed'}
-	<div
-		class="sheet-backdrop"
-		role="presentation"
-		onclick={(e) => {
-			if (e.target === e.currentTarget) sheet = 'closed';
-		}}
-	>
-		<div
-			class="sheet"
-			role="dialog"
-			aria-modal="true"
-			aria-label={sheet === 'switch' ? 'Switch list' : 'New list'}
-		>
-			{#if sheet === 'switch'}
-				<div class="sheet-head">
-					<h2>Lists</h2>
-					<button type="button" class="close" onclick={() => (sheet = 'closed')} aria-label="Close">
-						✕
+<Sheet bind:open={switchOpen} title="Lists">
+	<ul class="list sheet-lists">
+		{#each data.lists as l (l.id)}
+			{@const isCurrent = active?.id === l.id}
+			<li class:current={isCurrent}>
+				<a href={href({ listId: String(l.id) })} onclick={() => (switchOpen = false)}>
+					<span class="dot {l.kind}" aria-hidden="true"></span>
+					<span class="text">
+						<strong>{l.name}</strong>
+						<span class="muted">
+							{MEDIA_LABELS[l.kind]} · {l.shared ? 'Shared' : 'Private'}
+						</span>
+					</span>
+					{#if isCurrent}
+						<span class="check" aria-hidden="true">✓</span>
+					{/if}
+				</a>
+			</li>
+		{/each}
+	</ul>
+	<Button type="button" class="w-full" onclick={openNewList}>+ New list</Button>
+</Sheet>
+
+<Sheet bind:open={newOpen} title="New list">
+	<form method="POST" action="?/createList" class="new-form">
+		<label class="field">
+			<span class="muted">Name</span>
+			<input
+				type="text"
+				name="name"
+				required
+				maxlength="60"
+				placeholder="e.g. My Books, My Films"
+				autocomplete="off"
+			/>
+		</label>
+		<div class="field">
+			<span class="muted">Type</span>
+			<div class="pill-group three">
+				{#each MEDIA_KINDS as k (k)}
+					<button type="button" class:active={newKind === k} onclick={() => (newKind = k)}>
+						{MEDIA_LABELS[k]}
 					</button>
-				</div>
-				<ul class="list sheet-lists">
-					{#each data.lists as l (l.id)}
-						<li class:current={active?.id === l.id}>
-							<a href={href({ listId: String(l.id) })} onclick={() => (sheet = 'closed')}>
-								<span class="dot {l.kind}" aria-hidden="true"></span>
-								<span class="text">
-									<strong>{l.name}</strong>
-									<span class="muted">
-										{MEDIA_LABELS[l.kind]} · {l.shared ? 'Shared' : 'Private'}
-									</span>
-								</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
-				<button type="button" class="primary" onclick={() => (sheet = 'new')}>+ New list</button>
-			{:else}
-				<div class="sheet-head">
-					<h2>New list</h2>
-					<button type="button" class="close" onclick={() => (sheet = 'closed')} aria-label="Close">
-						✕
-					</button>
-				</div>
-				<form method="POST" action="?/createList" class="new-form">
-					<label class="field">
-						<span class="muted">Name</span>
-						<input
-							type="text"
-							name="name"
-							required
-							maxlength="60"
-							placeholder="e.g. My Books, My Films"
-							autocomplete="off"
-						/>
-					</label>
-					<div class="field">
-						<span class="muted">Type</span>
-						<div class="segments three">
-							{#each MEDIA_KINDS as k (k)}
-								<button type="button" class:active={newKind === k} onclick={() => (newKind = k)}>
-									{MEDIA_LABELS[k]}
-								</button>
-							{/each}
-						</div>
-						<input type="hidden" name="kind" value={newKind} />
-					</div>
-					<div class="field">
-						<span class="muted">Visibility</span>
-						<div class="segments">
-							<button type="button" class:active={!newShared} onclick={() => (newShared = false)}>
-								Private
-							</button>
-							<button type="button" class:active={newShared} onclick={() => (newShared = true)}>
-								Shared
-							</button>
-						</div>
-						<input type="hidden" name="shared" value={newShared ? '1' : '0'} />
-					</div>
-					<button class="primary">Create list</button>
-				</form>
-			{/if}
+				{/each}
+			</div>
+			<input type="hidden" name="kind" value={newKind} />
 		</div>
-	</div>
-{/if}
+		<div class="field">
+			<span class="muted">Visibility</span>
+			<div class="pill-group">
+				<button type="button" class:active={!newShared} onclick={() => (newShared = false)}>
+					Private
+				</button>
+				<button type="button" class:active={newShared} onclick={() => (newShared = true)}>
+					Shared
+				</button>
+			</div>
+			<input type="hidden" name="shared" value={newShared ? '1' : '0'} />
+		</div>
+		<Button type="submit" class="w-full">Create list</Button>
+	</form>
+</Sheet>
 
 <style>
-	.switcher-row {
+	.masthead {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+	}
+	.list-trigger {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
-	}
-	.list-trigger {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		min-width: 0;
-		padding: 8px 12px;
+		gap: 12px;
+		width: 100%;
+		min-height: 52px;
+		padding: 8px 14px;
 		border-radius: var(--radius);
 		border: 1px solid var(--line);
 		background: var(--card);
 		color: var(--ink);
-		font-weight: 700;
-		font-size: 14px;
+		text-align: left;
 		cursor: pointer;
+		transition:
+			background-color 0.15s,
+			border-color 0.15s,
+			scale 0.1s;
+	}
+	.list-trigger:hover {
+		background: var(--card-hover);
+		border-color: var(--field);
+	}
+	.list-trigger:active {
+		scale: 0.99;
+	}
+	.trigger-main {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
 	}
 	.trigger-name {
+		font-family: var(--display);
+		font-size: 30px;
+		font-weight: 800;
+		letter-spacing: 0.4px;
+		text-transform: uppercase;
+		line-height: 1;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	.trigger-meta {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex: none;
+	}
 	.dot {
-		width: 8px;
-		height: 8px;
+		width: 9px;
+		height: 9px;
 		border-radius: 50%;
 		flex: none;
 		background: var(--accent);
@@ -427,9 +463,9 @@
 		font-size: 10px;
 		font-weight: 700;
 		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		padding: 2px 6px;
-		border-radius: 3px;
+		letter-spacing: 0.06em;
+		padding: 3px 7px;
+		border-radius: 4px;
 		background: var(--line);
 		color: var(--muted);
 	}
@@ -437,19 +473,74 @@
 		background: var(--note-bg);
 		color: var(--note-ink);
 	}
-	.caret {
+	.chevron {
+		width: 18px;
+		height: 18px;
 		color: var(--muted);
 	}
-	.new-btn {
-		flex: none;
-		padding: 8px 12px;
+	.state-tabs {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 4px;
+		padding: 4px;
 		border-radius: var(--radius);
-		border: 1px dashed var(--field);
-		background: transparent;
-		color: var(--muted);
+		background: var(--card);
+		box-shadow: var(--shadow);
+	}
+	.state-tabs a {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 7px;
+		min-height: 40px;
+		padding: 0 12px;
+		border-radius: calc(var(--radius) - 3px);
 		font-size: 13px;
 		font-weight: 700;
-		cursor: pointer;
+		letter-spacing: 0.5px;
+		text-transform: uppercase;
+		color: var(--muted);
+		text-decoration: none;
+		transition:
+			background-color 0.15s,
+			color 0.15s,
+			opacity 0.1s;
+	}
+	.state-tabs a:hover {
+		color: var(--ink);
+	}
+	.state-tabs a:active {
+		opacity: 0.7;
+	}
+	.state-tabs a.current {
+		background: var(--surface-raised);
+		color: var(--ink);
+		box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
+	}
+	.tab-count {
+		font-size: 12px;
+		font-weight: 700;
+		color: var(--muted);
+	}
+	.state-tabs a.current .tab-count {
+		color: var(--accent);
+	}
+	@media (min-width: 960px) {
+		.masthead {
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
+			gap: 16px;
+		}
+		.list-trigger {
+			width: auto;
+			min-width: 280px;
+			max-width: 460px;
+		}
+		.state-tabs {
+			width: 300px;
+			flex: none;
+		}
 	}
 	.genre select {
 		position: absolute;
@@ -463,17 +554,6 @@
 	.genre:has(select:focus-visible) {
 		outline: 2px solid var(--ink);
 		outline-offset: 2px;
-	}
-	.lists {
-		display: flex;
-		align-items: baseline;
-		gap: 20px;
-	}
-	.lists a {
-		font: 800 46px/0.95 var(--display);
-		text-transform: uppercase;
-		text-decoration: none;
-		opacity: 0.35;
 	}
 	.up-next {
 		display: flex;
@@ -537,10 +617,15 @@
 		align-items: flex-start;
 		gap: 10px;
 	}
+	.empty-title {
+		font-size: 17px;
+		font-weight: 700;
+	}
 	.empty-actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: 10px;
+		margin-top: 6px;
 	}
 	.grid {
 		list-style: none;
@@ -553,12 +638,13 @@
 	@media (min-width: 960px) {
 		.grid {
 			grid-template-columns: repeat(5, minmax(0, 1fr));
+			gap: 22px 16px;
 		}
 	}
 	.grid a {
 		display: flex;
 		flex-direction: column;
-		gap: 5px;
+		gap: 6px;
 		text-decoration: none;
 	}
 	.grid a:active .poster {
@@ -575,7 +661,7 @@
 		width: 28px;
 		height: 28px;
 		border-radius: var(--radius-sm);
-		box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+		box-shadow: 0 2px 6px rgb(0 0 0 / 0.45);
 	}
 	.name {
 		font-size: 13px;
@@ -593,41 +679,6 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	.sheet-backdrop {
-		position: fixed;
-		inset: 0;
-		background: rgb(0 0 0 / 0.72);
-		display: flex;
-		align-items: flex-end;
-		justify-content: center;
-		z-index: 40;
-	}
-	.sheet {
-		width: 100%;
-		max-width: 520px;
-		max-height: 82%;
-		overflow-y: auto;
-		background: var(--card);
-		border-top: 1px solid var(--field);
-		border-radius: 14px 14px 0 0;
-		padding: 18px 16px calc(24px + env(safe-area-inset-bottom));
-		display: flex;
-		flex-direction: column;
-		gap: 14px;
-	}
-	.sheet-head {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-	}
-	.close {
-		border: 0;
-		background: transparent;
-		color: var(--muted);
-		font-size: 18px;
-		padding: 6px 10px;
-		cursor: pointer;
-	}
 	.sheet-lists li.current {
 		background: var(--note-bg);
 	}
@@ -635,30 +686,43 @@
 		display: flex;
 		align-items: center;
 		gap: 12px;
-		padding: 12px 14px;
+		min-height: 56px;
+		padding: 10px 14px;
 		text-decoration: none;
+		transition: background-color 0.12s;
+	}
+	.sheet-lists a:hover {
+		background: var(--card-hover);
+	}
+	.sheet-lists li.current a:hover {
+		background: var(--note-bg);
 	}
 	.sheet-lists .text {
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
+		flex: 1;
+		min-width: 0;
 	}
 	.sheet-lists .muted {
 		font-size: 13px;
 	}
+	.sheet-lists .check {
+		color: var(--accent);
+		font-weight: 800;
+		font-size: 16px;
+		flex: none;
+	}
 	.new-form {
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 16px;
 	}
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
+	.new-form .field {
 		font-size: 13px;
 		font-weight: 700;
 	}
-	.field input[type='text'] {
+	.new-form input[type='text'] {
 		width: 100%;
 		min-height: 46px;
 		padding: 10px 14px;
@@ -668,31 +732,35 @@
 		color: var(--ink);
 		font-size: 16px;
 	}
-	.segments.three {
-		grid-template-columns: repeat(3, 1fr);
+	.pill-group {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 4px;
+		padding: 4px;
+		border-radius: var(--radius);
+		background: var(--bg);
+		border: 1px solid var(--line);
 	}
-	.segments button {
+	.pill-group.three {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.pill-group button {
+		min-height: 40px;
 		border: 0;
+		border-radius: calc(var(--radius) - 3px);
 		background: transparent;
 		color: var(--muted);
+		font-size: 13px;
 		font-weight: 700;
-		padding: 10px 0;
-		border-radius: var(--radius-sm);
+		letter-spacing: 0.5px;
+		text-transform: uppercase;
 		cursor: pointer;
+		transition:
+			background-color 0.15s,
+			color 0.15s;
 	}
-	.segments button.active {
+	.pill-group button.active {
 		background: var(--ink);
 		color: var(--bg);
-	}
-	.primary {
-		width: 100%;
-		min-height: 46px;
-		border: 0;
-		border-radius: var(--radius);
-		background: var(--accent);
-		color: var(--on-accent);
-		font-size: 15px;
-		font-weight: 700;
-		cursor: pointer;
 	}
 </style>
