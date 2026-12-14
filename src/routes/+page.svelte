@@ -1,9 +1,6 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import { bookPath } from '#lib/books.ts';
-	import { burstConfetti } from '#lib/confetti.ts';
 	import EpisodeCheck from '#lib/components/EpisodeCheck.svelte';
 	import NewListForm from '#lib/components/NewListForm.svelte';
 	import Poster from '#lib/components/Poster.svelte';
@@ -11,8 +8,7 @@
 	import UndoBar from '#lib/components/UndoBar.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { formatMonthYear } from '#lib/dates.ts';
-	import { episodeCode, imageUrl, MEDIA_LABELS, titlePath, type MediaKind } from '#lib/titles.ts';
-	import { SvelteSet } from 'svelte/reactivity';
+	import { episodeCode, imageUrl, MEDIA_LABELS, titlePath, type Kind } from '#lib/titles.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -25,8 +21,6 @@
 	let filterText = $state('');
 	let filterInput = $state<HTMLInputElement>();
 
-	// Optimistic overrides for Reading -> Done and floating Undo bar.
-	const doneBooks = new SvelteSet<number>();
 	type UndoState = {
 		key: number;
 		message: string;
@@ -38,7 +32,6 @@
 
 	let lastListKey = '';
 	afterNavigate(() => {
-		doneBooks.clear();
 		const listKey = `${data.activeList?.id ?? ''}-${data.seen ? '1' : '0'}`;
 		if (listKey !== lastListKey) {
 			lastListKey = listKey;
@@ -54,10 +47,6 @@
 	});
 
 	const active = $derived(data.activeList);
-	const isBook = $derived(active?.kind === 'book');
-	const isVideo = $derived(active?.kind === 'movie' || active?.kind === 'tv');
-
-	const visibleReading = $derived(data.reading.filter((b) => !doneBooks.has(b.id)));
 
 	const visibleItems = $derived.by(() => {
 		const q = filterText.trim().toLowerCase();
@@ -83,7 +72,7 @@
 	const sortLabels = $derived<Record<SortKey, string>>({
 		added: data.seen ? 'Finished' : 'Added',
 		az: 'A–Z',
-		sub: isBook ? 'Author' : 'Year',
+		sub: 'Year',
 		rating: 'Rating'
 	});
 
@@ -133,23 +122,14 @@
 	}
 	const toggle = (name: string, on: boolean) => href({ [name]: on ? null : '1' });
 
-	const stateTabs = $derived(
-		isBook
-			? [
-					{ list: null, label: 'Want to read', count: data.counts.active },
-					{ list: 'seen', label: 'Read', count: data.counts.seen }
-				]
-			: [
-					{ list: null, label: 'Watchlist', count: data.counts.active },
-					{ list: 'seen', label: 'Seen', count: data.counts.seen }
-				]
-	);
+	const stateTabs = $derived([
+		{ list: null, label: 'Watchlist', count: data.counts.active },
+		{ list: 'seen', label: 'Seen', count: data.counts.seen }
+	]);
 
-	function itemHref(item: { kind: MediaKind; id: number }) {
+	function itemHref(item: { kind: Kind; id: number }) {
 		if (!active) return '/';
-		return item.kind === 'book'
-			? bookPath(item.id, active.id)
-			: `${titlePath({ kind: item.kind, id: item.id })}?list=${active.id}`;
+		return `${titlePath({ kind: item.kind, id: item.id })}?list=${active.id}`;
 	}
 </script>
 
@@ -162,7 +142,7 @@
 		<section class="card empty">
 			<h1>Sofa</h1>
 			<p>No lists yet.</p>
-			<p class="muted">Create a list for films, TV shows or books.</p>
+			<p class="muted">Create a list for films or TV shows.</p>
 			<Button type="button" onclick={() => (sheet = 'new')}>+ New list</Button>
 		</section>
 	{:else}
@@ -218,11 +198,9 @@
 
 		{#if !data.total && data.seen}
 			<section class="card empty">
-				<p class="empty-title">{isBook ? 'Nothing read yet.' : 'Nothing seen yet.'}</p>
+				<p class="empty-title">Nothing seen yet.</p>
 				<p class="muted">
-					{#if isBook}
-						Books go here once you mark them read.
-					{:else if active.kind === 'movie'}
+					{#if active.kind === 'movie'}
 						Films go here when you mark them seen.
 					{:else}
 						Shows go here once you’re caught up.
@@ -233,20 +211,11 @@
 			<section class="card empty">
 				<p class="empty-title">Nothing here yet.</p>
 				<p class="muted">
-					{#if isBook}
-						Search for books or import your Goodreads library.
-					{:else}
-						Search for {active.kind === 'movie' ? 'films' : 'shows'} and add them with
-						<strong>+</strong>.
-					{/if}
+					Search for {active.kind === 'movie' ? 'films' : 'shows'} and add them with
+					<strong>+</strong>.
 				</p>
 				<div class="empty-actions">
 					<Button href="/search?kind={active.kind}">Search</Button>
-					{#if isBook}
-						<Button variant="outline" href="/import?listId={active.id}">
-							Import Goodreads CSV
-						</Button>
-					{/if}
 				</div>
 			</section>
 		{:else}
@@ -296,59 +265,6 @@
 				</section>
 			{/if}
 
-			{#if visibleReading.length}
-				<section class="up-next" aria-labelledby="reading">
-					<h2 id="reading">Reading</h2>
-					<ul class="list">
-						{#each visibleReading as b (b.id)}
-							{@const listId = active.id}
-							<li>
-								<a href={bookPath(b.id, listId)}>
-									<span class="book-thumb">
-										<Poster path={b.poster} name={b.name} width="w92" />
-									</span>
-									<span class="text">
-										<strong>{b.name}</strong>
-										{#if b.author}<span class="muted">{b.author}</span>{/if}
-									</span>
-								</a>
-								<form
-									method="POST"
-									action="?/bookStatus"
-									use:enhance={({ cancel, submitter }) => {
-										const { id, name } = b;
-										if (doneBooks.has(id)) return cancel();
-										doneBooks.add(id);
-										burstConfetti(submitter);
-										let finish!: (ok: boolean) => void;
-										const settled = new Promise<boolean>((r) => (finish = r));
-										showUndo(`Marked read: ${name}`, settled, async () => {
-											doneBooks.delete(id);
-											await postAction('?/bookStatus', { listId, id, status: 'reading' });
-										});
-										return async ({ result, update }) => {
-											try {
-												await update({ navigate: false });
-												finish(result.type === 'success');
-											} catch {
-												finish(false);
-											} finally {
-												doneBooks.delete(id);
-											}
-										};
-									}}
-								>
-									<input type="hidden" name="listId" value={listId} />
-									<input type="hidden" name="id" value={b.id} />
-									<input type="hidden" name="status" value="read" />
-									<Button size="sm" variant="outline">Done</Button>
-								</form>
-							</li>
-						{/each}
-					</ul>
-				</section>
-			{/if}
-
 			<div class="chips" data-sveltekit-reset="false">
 				{#if data.on}
 					<a
@@ -360,7 +276,7 @@
 						On {data.on.name} ✕
 					</a>
 				{/if}
-				{#if isVideo && data.hasServices && !data.seen}
+				{#if data.hasServices && !data.seen}
 					<a
 						class="chip"
 						class:on={data.mine}
@@ -442,9 +358,6 @@
 						</svg>
 					</button>
 				{/if}
-				{#if isBook && !data.seen}
-					<a class="chip" href="/import?listId={active.id}">Import CSV</a>
-				{/if}
 			</div>
 
 			{#if filterOpen}
@@ -453,8 +366,8 @@
 						bind:this={filterInput}
 						type="search"
 						bind:value={filterText}
-						placeholder={isBook ? 'Filter by title or author' : 'Filter this list'}
-						aria-label={isBook ? 'Filter by title or author' : 'Filter this list'}
+						placeholder="Filter this list"
+						aria-label="Filter this list"
 						autocomplete="off"
 					/>
 					{#if filterText}
@@ -498,13 +411,8 @@
 									{/if}
 								</span>
 								<span class="name">{t.name}</span>
-								{#if isBook && t.subtitle}
-									<span class="muted author">{t.subtitle}</span>
-								{/if}
 								{#if sortBy === 'rating' && t.rating != null}
-									<span class="muted rating">
-										{isBook ? `★ ${t.rating.toFixed(1)}` : `IMDb ${t.rating.toFixed(1)}`}
-									</span>
+									<span class="muted rating">IMDb {t.rating.toFixed(1)}</span>
 								{/if}
 								{#if data.seen && t.finishedAt}
 									<span class="muted finished">{formatMonthYear(t.finishedAt)}</span>
@@ -516,17 +424,17 @@
 						</li>
 					{/each}
 				</ul>
-			{:else if !visibleReading.length}
+			{:else}
 				<p class="muted">
 					{#if data.mine || data.rent || data.genre || data.on || filterText.trim()}
 						Nothing matches.
 					{:else}
-						No {active.kind === 'movie' ? 'films' : active.kind === 'tv' ? 'shows' : 'books'} here yet.
+						No {active.kind === 'movie' ? 'films' : 'shows'} here yet.
 					{/if}
 				</p>
 			{/if}
 
-			{#if isVideo && !data.hasServices && !data.seen}
+			{#if !data.hasServices && !data.seen}
 				<p class="note">
 					<a href="/services">Pick your streaming services</a> to see what you can watch for free.
 				</p>
@@ -638,9 +546,6 @@
 	}
 	.dot.movie {
 		background: #ff9f68;
-	}
-	.dot.book {
-		background: #7dc8ff;
 	}
 	.badge {
 		flex: none;
@@ -823,10 +728,6 @@
 		height: 100%;
 		border-radius: 0;
 	}
-	.book-thumb {
-		flex: none;
-		width: 40px;
-	}
 	.up-next .text {
 		display: flex;
 		flex-direction: column;
@@ -945,17 +846,12 @@
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 	}
-	.author,
-	.finished,
-	.rating {
-		font-size: 12px;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
 	.finished,
 	.rating {
 		font-size: 11px;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.sheet-lists li.current {
 		background: var(--note-bg);

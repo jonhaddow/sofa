@@ -64,6 +64,13 @@
       "when": 1797191911432,
       "tag": "0008_married_thaddeus_ross",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797230810879,
+      "tag": "0009_drop_books",
+      "breakpoints": true
     }
   ]
 }

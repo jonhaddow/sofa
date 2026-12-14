@@ -1,8 +1,8 @@
 // The hourly check (worker/entry.js → /check): checks listed films and TV shows
-// (not seen films, not books) on TMDB once a day, keeps their copies current,
-// and says what's new: an episode of a show we're caught up on, or a title
-// arriving on one of our services. Private list alerts go only to the owner.
-import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+// (not seen films) on TMDB once a day, keeps their copies current, and says
+// what's new: an episode of a show we're caught up on, or a title arriving on
+// one of our services. Private list alerts go only to the owner.
+import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { addDays } from '../dates.ts';
 import {
 	episodeCode,
@@ -126,11 +126,7 @@ export async function checkTitles(
 			.from(listItem)
 			.innerJoin(mediaList, eq(listItem.listId, mediaList.id))
 			.where(
-				and(
-					inArray(mediaList.kind, ['movie', 'tv']),
-					isNull(listItem.seenAt),
-					or(isNull(listItem.checkedAt), lt(listItem.checkedAt, due))
-				)
+				and(isNull(listItem.seenAt), or(isNull(listItem.checkedAt), lt(listItem.checkedAt, due)))
 			)
 			.orderBy(sql`${listItem.checkedAt} IS NOT NULL`, asc(listItem.checkedAt))
 			.limit(limit),

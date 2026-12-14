@@ -1,18 +1,20 @@
 // Custom lists (shared household or private per user) and their items.
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
-import { bookListedCopy, type Book } from '../books.ts';
-import { listedCopy, type Kind, type MediaKind, type Title } from '../titles.ts';
+import { KINDS, listedCopy, type Kind, type Title } from '../titles.ts';
 import type { DB } from './db/index.ts';
 import { listItem, mediaList, type ListItemRow, type MediaList } from './db/schema.ts';
-
-export type BookStatus = 'want' | 'reading' | 'read';
 
 /** Lists a user can see: shared household lists first, then their private ones. */
 export function userLists(db: DB, userId: number): Promise<MediaList[]> {
 	return db
 		.select()
 		.from(mediaList)
-		.where(or(isNull(mediaList.ownerId), eq(mediaList.ownerId, userId)))
+		.where(
+			and(
+				inArray(mediaList.kind, [...KINDS]),
+				or(isNull(mediaList.ownerId), eq(mediaList.ownerId, userId))
+			)
+		)
 		.orderBy(sql`${mediaList.ownerId} IS NOT NULL`, asc(mediaList.sortOrder), asc(mediaList.id));
 }
 
@@ -22,7 +24,11 @@ export async function getList(db: DB, listId: number, userId: number): Promise<M
 		.select()
 		.from(mediaList)
 		.where(
-			and(eq(mediaList.id, listId), or(isNull(mediaList.ownerId), eq(mediaList.ownerId, userId)))
+			and(
+				eq(mediaList.id, listId),
+				inArray(mediaList.kind, [...KINDS]),
+				or(isNull(mediaList.ownerId), eq(mediaList.ownerId, userId))
+			)
 		);
 	return row ?? null;
 }
@@ -31,7 +37,7 @@ export async function getList(db: DB, listId: number, userId: number): Promise<M
 export async function defaultListFor(
 	db: DB,
 	userId: number,
-	kind: MediaKind
+	kind: Kind
 ): Promise<MediaList | null> {
 	const lists = await userLists(db, userId);
 	return lists.find((l) => l.kind === kind) ?? null;
@@ -46,7 +52,7 @@ export async function createList(
 		shared,
 		userId,
 		now = new Date()
-	}: { name: string; kind: MediaKind; shared: boolean; userId: number; now?: Date }
+	}: { name: string; kind: Kind; shared: boolean; userId: number; now?: Date }
 ): Promise<MediaList> {
 	const existing = await userLists(db, userId);
 	const sortOrder = existing.length;
@@ -112,7 +118,7 @@ export async function getListItem(
 export async function listedIdsByKind(
 	db: DB,
 	userId: number,
-	kind: MediaKind
+	kind: Kind
 ): Promise<Map<number, number[]>> {
 	const lists = (await userLists(db, userId)).filter((l) => l.kind === kind);
 	if (!lists.length) return new Map();
@@ -162,33 +168,6 @@ export async function addTitleToList(
 		.onConflictDoNothing();
 }
 
-/** Adds a book to a book list (optionally directly as Reading or Read). */
-export async function addBookToList(
-	db: DB,
-	listId: number,
-	b: Pick<Book, 'id' | 'name' | 'author' | 'cover' | 'genres' | 'rating'>,
-	userId: number,
-	{
-		status = 'want',
-		seenAt,
-		now = new Date()
-	}: { status?: BookStatus; seenAt?: string | null; now?: Date } = {}
-) {
-	const iso = now.toISOString();
-	await db
-		.insert(listItem)
-		.values({
-			listId,
-			itemId: b.id,
-			...bookListedCopy(b),
-			addedBy: userId,
-			addedAt: iso,
-			startedAt: status === 'reading' ? iso : null,
-			seenAt: status === 'read' ? (seenAt ?? iso) : null
-		})
-		.onConflictDoNothing();
-}
-
 export async function removeItemFromList(db: DB, listId: number, itemId: number) {
 	await db.delete(listItem).where(and(eq(listItem.listId, listId), eq(listItem.itemId, itemId)));
 }
@@ -200,22 +179,15 @@ export const nextOut = (row: Pick<ListItemRow, 'nextSeason' | 'nextAirDate'>, to
 /**
  * Done state:
  * - film: marked Seen (`seenAt`)
- * - book: marked Read (`seenAt`)
  * - tv: ticked up to its latest aired episode (no next episode out)
  */
 export function isItemDone(
 	row: Pick<ListItemRow, 'seenAt' | 'watchedAt' | 'nextSeason' | 'nextAirDate'>,
-	kind: MediaKind,
+	kind: Kind,
 	today: string
 ) {
 	if (kind === 'tv') return !!row.watchedAt && !nextOut(row, today);
 	return !!row.seenAt;
-}
-
-export function bookStatusOf(row: Pick<ListItemRow, 'startedAt' | 'seenAt'>): BookStatus {
-	if (row.seenAt) return 'read';
-	if (row.startedAt) return 'reading';
-	return 'want';
 }
 
 /** Marks a film seen (adding it to the list if needed), or back to the watchlist. */
@@ -233,35 +205,6 @@ export async function setFilmSeen(
 		.update(listItem)
 		.set({ seenAt: seen ? now.toISOString() : null, ...(rating != null && { rating }) })
 		.where(and(eq(listItem.listId, listId), eq(listItem.itemId, film.id)));
-}
-
-/** Sets a book's status (want / reading / read), adding it to the list if needed. */
-export async function setBookStatus(
-	db: DB,
-	listId: number,
-	book: Pick<Book, 'id' | 'name' | 'author' | 'cover' | 'genres' | 'rating'>,
-	status: BookStatus,
-	userId: number,
-	now = new Date()
-) {
-	await addBookToList(db, listId, book, userId, { status, now });
-	const iso = now.toISOString();
-	await db
-		.update(listItem)
-		.set({
-			startedAt: status === 'reading' ? iso : null,
-			seenAt: status === 'read' ? iso : null,
-			...(book.rating != null && { rating: book.rating })
-		})
-		.where(and(eq(listItem.listId, listId), eq(listItem.itemId, book.id)));
-}
-
-/** Updates the finished date of a read book in a list. */
-export async function setBookSeenAt(db: DB, listId: number, itemId: number, date: string) {
-	await db
-		.update(listItem)
-		.set({ seenAt: `${date}T12:00:00.000Z`, startedAt: null })
-		.where(and(eq(listItem.listId, listId), eq(listItem.itemId, itemId)));
 }
 
 /** Keeps a listed film/show's TMDB copy current across every list it appears in. */
@@ -315,34 +258,12 @@ export async function setItemRating(db: DB, kind: Kind, itemId: number, rating: 
 		);
 }
 
-/** Keeps a listed book's Hardcover copy current across every book list it appears in. */
-export async function refreshListedBook(db: DB, b: Book) {
-	const lists = await db
-		.select({ id: mediaList.id })
-		.from(mediaList)
-		.where(eq(mediaList.kind, 'book'));
-	if (!lists.length) return [];
-	return db
-		.update(listItem)
-		.set(bookListedCopy(b))
-		.where(
-			and(
-				inArray(
-					listItem.listId,
-					lists.map((l) => l.id)
-				),
-				eq(listItem.itemId, b.id)
-			)
-		)
-		.returning();
-}
-
 /** All visible video items (for the streaming services summary). */
 export async function visibleVideoItems(
 	db: DB,
 	userId: number
 ): Promise<{ row: ListItemRow; kind: Kind }[]> {
-	const lists = (await userLists(db, userId)).filter((l) => l.kind === 'movie' || l.kind === 'tv');
+	const lists = await userLists(db, userId);
 	if (!lists.length) return [];
 	const kindByList = new Map(lists.map((l) => [l.id, l.kind as Kind]));
 	const rows = await db

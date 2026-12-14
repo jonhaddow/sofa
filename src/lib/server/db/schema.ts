@@ -1,5 +1,5 @@
 import { index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { KINDS, MEDIA_KINDS } from '../../titles.ts';
+import { KINDS } from '../../titles.ts';
 
 // Days are UK dates as YYYY-MM-DD text; times are ISO timestamps.
 
@@ -121,15 +121,15 @@ export const episodeWatch = sqliteTable(
 );
 
 /**
- * Custom lists: each list holds one media kind (movie, tv, or book) and is
- * either shared with the whole household (ownerId = null) or private to one user.
+ * Custom lists: each list holds one media kind (movie or tv) and is either
+ * shared with the whole household (ownerId = null) or private to one user.
  */
 export const mediaList = sqliteTable(
 	'media_list',
 	{
 		id: integer('id').primaryKey({ autoIncrement: true }),
 		name: text('name').notNull(),
-		kind: text('kind', { enum: MEDIA_KINDS }).notNull(),
+		kind: text('kind', { enum: KINDS }).notNull(),
 		/** Null means shared with the household; otherwise private to this user. */
 		ownerId: integer('owner_id').references(() => user.id, { onDelete: 'cascade' }),
 		sortOrder: integer('sort_order').notNull().default(0),
@@ -141,8 +141,8 @@ export const mediaList = sqliteTable(
 export type MediaList = typeof mediaList.$inferSelect;
 
 /**
- * Items in a list (films, shows, or books). Metadata is copied from TMDB or
- * Hardcover so lists load without calling external APIs.
+ * Items in a list (films or shows). Metadata is copied from TMDB so lists load
+ * without calling external APIs.
  */
 export const listItem = sqliteTable(
 	'list_item',
@@ -150,24 +150,24 @@ export const listItem = sqliteTable(
 		listId: integer('list_id')
 			.notNull()
 			.references(() => mediaList.id, { onDelete: 'cascade' }),
-		/** TMDB id for movie/tv, Hardcover id for book. */
+		/** TMDB id. */
 		itemId: integer('item_id').notNull(),
 		name: text('name').notNull(),
-		/** Years for film/TV ("2022–"), author name for books. */
+		/** Years ("2022–", "2024"). */
 		subtitle: text('subtitle'),
-		/** TMDB relative path ("/abc.jpg") or full HTTPS cover URL (Hardcover). */
+		/** TMDB relative path ("/abc.jpg"). */
 		poster: text('poster'),
-		/** Films/TV: ids of streaming services showing it at no extra cost. */
+		/** Ids of streaming services showing it at no extra cost. */
 		watchableOn: text('watchable_on', { mode: 'json' }).$type<number[]>().notNull().default([]),
 		/** Films: somewhere rents or sells it. */
 		toRent: integer('to_rent', { mode: 'boolean' }).notNull().default(false),
-		/** Genres / tags for filtering. */
+		/** Genres for filtering. */
 		genres: text('genres', { mode: 'json' }).$type<string[]>().notNull().default([]),
-		/** Community rating (Hardcover 0–5 for books, IMDb 0–10 for films/TV). */
+		/** IMDb rating (0–10). */
 		rating: real('rating'),
 		addedBy: integer('added_by').references(() => user.id, { onDelete: 'set null' }),
 		addedAt: text('added_at').notNull(),
-		/** Books: when moved to "Reading" (null if Want to read or Read). */
+		/** Legacy column (kept for zero-downtime deploy). */
 		startedAt: text('started_at'),
 		// Shows: next episode after the latest watched in this list.
 		nextSeason: integer('next_season'),
@@ -178,9 +178,9 @@ export const listItem = sqliteTable(
 		nextStill: text('next_still'),
 		/** Shows: when an episode was last ticked in this list. */
 		watchedAt: text('watched_at'),
-		/** Films: when marked Seen. Books: when marked Read. */
+		/** Films: when marked Seen. */
 		seenAt: text('seen_at'),
-		/** Films/TV: when the hourly check last looked at it on TMDB. */
+		/** When the hourly check last looked at it on TMDB. */
 		checkedAt: text('checked_at'),
 		/** Shows: latest episode out when last checked ("3x4"). */
 		latestAired: text('latest_aired')

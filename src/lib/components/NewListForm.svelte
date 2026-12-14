@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { Button } from '#lib/components/ui/button/index.ts';
-	import { MEDIA_KINDS, MEDIA_LABELS, type MediaKind } from '#lib/titles.ts';
+	import { KINDS, MEDIA_LABELS, type Kind } from '#lib/titles.ts';
 
-	let kind = $state<MediaKind>('book');
+	let kind = $state<Kind>('tv');
 	let shared = $state(false);
 </script>
 
@@ -14,14 +14,14 @@
 			name="name"
 			required
 			maxlength="60"
-			placeholder="e.g. My Books, My Films"
+			placeholder="e.g. Weekend Films, Sci-Fi"
 			autocomplete="off"
 		/>
 	</label>
 	<div class="field">
 		<span class="muted">Type</span>
-		<div class="pill-group three">
-			{#each MEDIA_KINDS as k (k)}
+		<div class="pill-group">
+			{#each KINDS as k (k)}
 				<button
 					type="button"
 					class:active={kind === k}
@@ -87,9 +87,6 @@
 		border-radius: var(--radius);
 		background: var(--bg);
 		border: 1px solid var(--line);
-	}
-	.pill-group.three {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
 	.pill-group button {
 		min-height: 40px;

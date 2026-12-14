@@ -1,7 +1,7 @@
 {
 	"name": "Sofa",
 	"short_name": "Sofa",
-	"description": "What to watch and read next",
+	"description": "What to watch next",
 	"start_url": "/",
 	"scope": "/",
 	"display": "standalone",

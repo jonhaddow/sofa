@@ -2,9 +2,9 @@
 	let { path = '/' }: { path?: string } = $props();
 
 	const variant = $derived<'detail' | 'rows' | 'grid'>(
-		/^\/(movie|tv|book)\//.test(path)
+		/^\/(movie|tv)\//.test(path)
 			? 'detail'
-			: /^\/(search|settings|services|notifications|import)/.test(path)
+			: /^\/(search|settings|services|notifications)/.test(path)
 				? 'rows'
 				: 'grid'
 	);
