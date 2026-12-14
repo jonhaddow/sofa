@@ -4,14 +4,9 @@
 export const KINDS = ['movie', 'tv'] as const;
 export type Kind = (typeof KINDS)[number];
 
-/** All list media types: films, TV shows, and books. */
-export const MEDIA_KINDS = ['movie', 'tv', 'book'] as const;
-export type MediaKind = (typeof MEDIA_KINDS)[number];
-
-export const MEDIA_LABELS: Record<MediaKind, string> = {
+export const MEDIA_LABELS: Record<Kind, string> = {
 	movie: 'Films',
-	tv: 'TV',
-	book: 'Books'
+	tv: 'TV'
 };
 
 /** A search result or list entry. */
@@ -108,11 +103,9 @@ export const titlePath = (t: Pick<TitleSummary, 'kind' | 'id'>) => `/${t.kind}/$
 /** Widths TMDB serves images at. */
 export type ImageWidth = 'w92' | 'w185' | 'w342' | 'w500' | 'w780';
 
-/** Image URL: full URLs (e.g. Hardcover covers) pass through; TMDB paths get their width. */
+/** Full URL for a TMDB image at the given width. */
 export const imageUrl = (path: string, width: ImageWidth) =>
-	path.startsWith('http://') || path.startsWith('https://')
-		? path
-		: `https://image.tmdb.org/t/p/${width}${path}`;
+	`https://image.tmdb.org/t/p/${width}${path}`;
 
 /** "1h 52m", "45m". */
 export function formatRuntime(minutes: number) {

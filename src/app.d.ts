@@ -35,8 +35,6 @@ declare global {
 			TMDB_TOKEN?: string;
 			/** Worker secret: OMDb API key (ratings are left off without it). */
 			OMDB_KEY?: string;
-			/** Worker secret: Hardcover GraphQL API token (for book search, ratings and reviews). */
-			HARDCOVER_TOKEN?: string;
 			/** Web push (VAPID) public key, base64url; the private key is a Worker secret. */
 			VAPID_PUBLIC_KEY?: string;
 			VAPID_PRIVATE_KEY?: string;

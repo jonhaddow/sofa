@@ -62,7 +62,7 @@
 			href: '/settings',
 			label: 'Settings',
 			icon: 'settings',
-			active: ['/settings', '/services', '/notifications', '/import'].includes(path)
+			active: ['/settings', '/services', '/notifications'].includes(path)
 		}
 	]);
 

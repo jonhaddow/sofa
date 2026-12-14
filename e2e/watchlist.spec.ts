@@ -104,3 +104,33 @@ test('sort a TV list by IMDb rating with unrated items last', async ({ page }) =
 		/Lighthouse Kitchen/
 	]);
 });
+
+test('create a private film list, add to it, and rename it in Settings', async ({ page }) => {
+	await open(page, '/');
+	await page.getByRole('button', { name: /Together · TV/ }).click();
+	await page
+		.getByRole('dialog', { name: 'Lists' })
+		.getByRole('button', { name: '+ New list' })
+		.click();
+	const dialog = page.getByRole('dialog', { name: 'New list' });
+	await dialog.getByLabel('Name').fill('My Films');
+	await dialog.getByRole('button', { name: 'Films' }).click();
+	await dialog.getByRole('button', { name: 'Private' }).click();
+	await dialog.getByRole('button', { name: 'Create list' }).click();
+
+	await expect(page.getByRole('button', { name: /My Films/ })).toBeVisible();
+
+	await open(page, '/search?kind=movie&q=light');
+	await page.getByRole('button', { name: 'Choose list for The Long Light' }).click();
+	const picker = page.getByRole('dialog', { name: 'Add to list' });
+	const row = picker.getByRole('listitem').filter({ hasText: 'My Films' });
+	await row.getByRole('button', { name: '+ Add' }).click();
+	await expect(row.getByRole('button', { name: '✓ Added' })).toBeVisible();
+
+	await open(page, '/settings');
+	await page.getByRole('button', { name: 'Edit My Films' }).click();
+	const editDialog = page.getByRole('dialog', { name: 'Edit list' });
+	await editDialog.getByLabel('List name').fill('Weekend Films');
+	await editDialog.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('link', { name: /Weekend Films/ })).toBeVisible();
+});

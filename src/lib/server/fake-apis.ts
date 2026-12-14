@@ -1,6 +1,5 @@
 // Stand-ins for TMDB and OMDb in local development and the end-to-end tests
 // (see apis.ts), so neither needs keys. Made-up titles; real service logos.
-import type { RawHardcoverBook } from './hardcover.ts';
 import type { RawOmdb } from './omdb.ts';
 import type { RawEpisode, RawSummary, RawTitle } from './tmdb.ts';
 
@@ -157,118 +156,11 @@ const RATINGS: Record<string, RawOmdb> = {
 	tt2000001: { Response: 'True', imdbRating: '8.2', imdbVotes: '48,112', Metascore: 'N/A' }
 };
 
-const BOOKS: (RawHardcoverBook & { isbn13?: string })[] = [
-	{
-		id: 5001,
-		title: 'The Glass Library',
-		slug: 'the-glass-library',
-		description:
-			'An archivist discovers a flooded room of books whose marginalia rewrite the town above.',
-		pages: 312,
-		release_year: 2023,
-		rating: 4.4,
-		ratings_count: 8420,
-		image: { url: null },
-		cached_contributors: [{ author: { name: 'Clara Finch' } }],
-		cached_tags: { Genre: [{ tag: 'Mystery' }, { tag: 'Fantasy' }] },
-		isbn13: '9780000005001',
-		user_books: [
-			{
-				rating: 5,
-				review_raw: 'Strange, atmospheric and quietly unforgettable. Best read on a rainy Sunday.',
-				reviewed_at: '2026-02-14',
-				user: { username: 'maren_reads' }
-			},
-			{
-				rating: 4,
-				review_raw: 'Takes a couple of chapters to settle in, then impossible to put down.',
-				reviewed_at: '2026-01-20',
-				user: { username: 'tomas_k' }
-			}
-		]
-	},
-	{
-		id: 5002,
-		title: 'Orbit of Salt',
-		slug: 'orbit-of-salt',
-		description:
-			'Two engineers keep a deep-space relay station alive long after Earth stops calling.',
-		pages: 428,
-		release_year: 2024,
-		rating: 4.6,
-		ratings_count: 14100,
-		image: { url: null },
-		cached_contributors: [{ author: { name: 'David Rowan' } }],
-		cached_tags: { Genre: [{ tag: 'Science Fiction' }] },
-		isbn13: '9780000005002',
-		user_books: [
-			{
-				rating: 5,
-				review_raw: 'Pure problem-solving joy with a lot of heart.',
-				reviewed_at: '2026-03-02',
-				user: { username: 'claire_b' }
-			}
-		]
-	},
-	{
-		id: 5003,
-		title: 'Winter Notes: Essays on Coastal Weather, Walking, and Superintelligence',
-		slug: 'winter-notes',
-		description: 'Essays on walking, coastal weather and small Northern towns.',
-		pages: 196,
-		release_year: 2021,
-		rating: 4.1,
-		ratings_count: 2310,
-		image: { url: null },
-		cached_contributors: [{ author: { name: 'Hannah Reid' } }],
-		cached_tags: { Genre: [{ tag: 'Nonfiction' }] },
-		isbn13: '9780000005003',
-		user_books: []
-	}
-];
-
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-export const fakeFetch: typeof fetch = async (input, init) => {
+export const fakeFetch: typeof fetch = async (input) => {
 	const url = new URL(input instanceof Request ? input.url : input);
-	if (url.hostname === 'api.hardcover.app') {
-		const raw = typeof init?.body === 'string' ? init.body : '';
-		const { query = '', variables = {} } = raw
-			? (JSON.parse(raw) as { query?: string; variables?: Record<string, unknown> })
-			: {};
-		if (query.includes('books_by_pk')) {
-			const book = BOOKS.find((b) => b.id === Number(variables.id)) ?? null;
-			return json({ data: { books_by_pk: book } });
-		}
-		if (query.includes('editions(')) {
-			const wanted = Array.isArray(variables.isbns) ? variables.isbns.map(String) : [];
-			const set = new Set(wanted);
-			const editions = BOOKS.filter((b) => b.isbn13 && set.has(b.isbn13)).map((book) => ({
-				isbn_13: book.isbn13,
-				isbn_10: null,
-				book
-			}));
-			return json({ data: { editions } });
-		}
-		const q = String(variables.q ?? '').toLowerCase();
-		const hits = BOOKS.filter(
-			(b) =>
-				(b.title ?? '').toLowerCase().includes(q) ||
-				(b.cached_contributors ?? []).some((c) => (c.author?.name ?? '').toLowerCase().includes(q))
-		).map((b) => ({
-			document: {
-				id: b.id,
-				title: b.title,
-				author_names: (b.cached_contributors ?? []).map((c) => c.author?.name).filter(Boolean),
-				release_year: b.release_year,
-				image: b.image,
-				rating: b.rating,
-				ratings_count: b.ratings_count
-			}
-		}));
-		return json({ data: { search: { results: { hits } } } });
-	}
 	if (url.hostname === 'www.omdbapi.com') {
 		return json(RATINGS[url.searchParams.get('i') ?? ''] ?? { Response: 'False' });
 	}

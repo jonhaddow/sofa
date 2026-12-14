@@ -24,15 +24,8 @@ export default defineConfig({
 					'script-src': ['self'],
 					'style-src': ['self', 'unsafe-inline'],
 					'font-src': ['self'],
-					// Posters (TMDB), book covers (Hardcover) and trailer stills (YouTube).
-					'img-src': [
-						'self',
-						'data:',
-						'blob:',
-						'https://image.tmdb.org',
-						'https://assets.hardcover.app',
-						'https://i.ytimg.com'
-					],
+					// Posters (TMDB) and trailer stills (YouTube).
+					'img-src': ['self', 'data:', 'blob:', 'https://image.tmdb.org', 'https://i.ytimg.com'],
 					'frame-src': ['https://www.youtube-nocookie.com'],
 					'object-src': ['none'],
 					'base-uri': ['self'],

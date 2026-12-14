@@ -70,15 +70,6 @@
 		</ul>
 	</section>
 
-	<section class="group">
-		<h2>Import</h2>
-		<ul class="list">
-			<li>
-				<a href="/import">Import Goodreads CSV <span class="go" aria-hidden="true">→</span></a>
-			</li>
-		</ul>
-	</section>
-
 	<section class="group people">
 		<h2>Who can sign in</h2>
 		<ul class="list">
@@ -95,8 +86,7 @@
 		Film and TV information from <a href="https://www.themoviedb.org">TMDB</a>. This app uses the
 		TMDB API but is not endorsed or certified by TMDB. Where to watch from
 		<a href="https://www.justwatch.com">JustWatch</a>. Ratings from
-		<a href="https://www.omdbapi.com">OMDb</a>. Book information and reader reviews from
-		<a href="https://hardcover.app">Hardcover</a>.
+		<a href="https://www.omdbapi.com">OMDb</a>.
 	</p>
 
 	<form method="POST" action="/logout">
@@ -250,9 +240,6 @@
 	}
 	.dot.movie {
 		background: #ff9f68;
-	}
-	.dot.book {
-		background: #7dc8ff;
 	}
 	.edit-btn {
 		flex: none;

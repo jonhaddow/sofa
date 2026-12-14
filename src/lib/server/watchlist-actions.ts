@@ -1,9 +1,8 @@
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
-import { KINDS, MEDIA_KINDS, type MediaKind } from '../titles.ts';
+import { KINDS, type Kind } from '../titles.ts';
 import { apis } from './apis.ts';
 import { watchAll } from './episodes.ts';
 import {
-	addBookToList,
 	addTitleToList,
 	createList,
 	defaultListFor,
@@ -11,10 +10,7 @@ import {
 	getList,
 	removeItemFromList,
 	renameList,
-	setBookSeenAt,
-	setBookStatus,
-	setFilmSeen,
-	type BookStatus
+	setFilmSeen
 } from './lists.ts';
 import { imdbRatingFor } from './omdb.ts';
 
@@ -23,14 +19,12 @@ const positive = (v: FormDataEntryValue | null) => {
 	return Number.isInteger(n) && n > 0 ? n : null;
 };
 
-const BOOK_STATUSES: readonly BookStatus[] = ['want', 'reading', 'read'];
-
 /** Resolves the list a form targets (checking access & matching kind). */
 async function resolveList(
 	db: RequestEvent['locals']['db'],
 	userId: number,
 	form: FormData,
-	kind: MediaKind
+	kind: Kind
 ) {
 	const asked = positive(form.get('listId'));
 	const list = asked ? await getList(db, asked, userId) : await defaultListFor(db, userId, kind);
@@ -41,24 +35,18 @@ async function resolveList(
 export const watchlistActions = {
 	add: async ({ request, locals }: RequestEvent) => {
 		const form = await request.formData();
-		const kind = MEDIA_KINDS.find((k) => k === form.get('kind'));
+		const kind = KINDS.find((k) => k === form.get('kind'));
 		const id = positive(form.get('id'));
 		if (!kind || !id) return fail(400);
 		const userId = locals.user!.id;
 		const list = await resolveList(locals.db, userId, form, kind);
 		if (!list) return fail(404);
 
-		if (kind === 'book') {
-			const book = await (await apis()).books.book(id);
-			if (!book) return fail(404);
-			await addBookToList(locals.db, list.id, book, userId);
-		} else {
-			const { tmdb, omdbKey, fetcher } = await apis();
-			const title = await tmdb.title(kind, id);
-			if (!title) return fail(404);
-			const rating = await imdbRatingFor(locals.db, title.imdbId, omdbKey, fetcher);
-			await addTitleToList(locals.db, list.id, title, userId, new Date(), rating);
-		}
+		const { tmdb, omdbKey, fetcher } = await apis();
+		const title = await tmdb.title(kind, id);
+		if (!title) return fail(404);
+		const rating = await imdbRatingFor(locals.db, title.imdbId, omdbKey, fetcher);
+		await addTitleToList(locals.db, list.id, title, userId, new Date(), rating);
 	},
 
 	/**
@@ -93,36 +81,9 @@ export const watchlistActions = {
 		}
 	},
 
-	/** Books: move between Want to read, Reading, and Read. */
-	bookStatus: async ({ request, locals }: RequestEvent) => {
-		const form = await request.formData();
-		const id = positive(form.get('id'));
-		const status = BOOK_STATUSES.find((s) => s === form.get('status'));
-		if (!id || !status) return fail(400);
-		const userId = locals.user!.id;
-		const list = await resolveList(locals.db, userId, form, 'book');
-		if (!list) return fail(404);
-
-		const book = await (await apis()).books.book(id);
-		if (!book) return fail(404);
-		await setBookStatus(locals.db, list.id, book, status, userId);
-	},
-
-	/** Books: update the date finished (YYYY-MM-DD) for a read book. */
-	bookFinished: async ({ request, locals }: RequestEvent) => {
-		const form = await request.formData();
-		const id = positive(form.get('id'));
-		const date = String(form.get('date') ?? '').trim();
-		if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail(400);
-		const userId = locals.user!.id;
-		const list = await resolveList(locals.db, userId, form, 'book');
-		if (!list) return fail(404);
-		await setBookSeenAt(locals.db, list.id, id, date);
-	},
-
 	remove: async ({ request, locals }: RequestEvent) => {
 		const form = await request.formData();
-		const kind = MEDIA_KINDS.find((k) => k === form.get('kind'));
+		const kind = KINDS.find((k) => k === form.get('kind'));
 		const id = positive(form.get('id'));
 		if (!kind || !id) return fail(400);
 		const userId = locals.user!.id;
@@ -134,7 +95,7 @@ export const watchlistActions = {
 	createList: async ({ request, locals }: RequestEvent) => {
 		const form = await request.formData();
 		const name = String(form.get('name') ?? '').trim();
-		const kind = MEDIA_KINDS.find((k) => k === form.get('kind'));
+		const kind = KINDS.find((k) => k === form.get('kind'));
 		const shared = form.get('shared') === '1';
 		if (!name || !kind) return fail(400, { error: 'Enter a list name.' });
 		const created = await createList(locals.db, {

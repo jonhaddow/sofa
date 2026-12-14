@@ -102,15 +102,9 @@ describe('combine', () => {
 });
 
 describe('checkTitles', () => {
-	it('checks the longest-unchecked video titles, skips books, and scopes private alerts', async () => {
+	it('checks the longest-unchecked titles first and scopes private alerts', async () => {
 		const db = await testDb();
 		await db.insert(user).values({ email: 'a@example.com', name: 'A' });
-		const books = await createList(db, {
-			name: 'My Books',
-			kind: 'book',
-			shared: false,
-			userId: 1
-		});
 		const myFilms = await createList(db, {
 			name: 'My Films',
 			kind: 'movie',
@@ -128,13 +122,12 @@ describe('checkTitles', () => {
 				watchableOn: [],
 				checkedAt: '2026-11-01'
 			},
-			{ ...base, listId: 1, itemId: 2001, name: 'Harbour Lights', watchableOn: [38] },
-			{ ...base, listId: books.id, itemId: 5001, name: 'The Glass Library', watchableOn: [] }
+			{ ...base, listId: 1, itemId: 2001, name: 'Harbour Lights', watchableOn: [38] }
 		]);
 
-		// Never-checked TV show first; books are never checked.
+		// Never-checked TV show first.
 		expect(await checkTitles(db, api, TODAY, { limit: 1 })).toEqual([]);
-		const notices = await checkTitles(db, api, TODAY, { limit: 2 });
+		const notices = await checkTitles(db, api, TODAY, { limit: 1 });
 		expect(notices.map((n) => [n.ownerId, n.payload.title])).toEqual([
 			[1, 'The Long Light is on Netflix']
 		]);
@@ -143,7 +136,6 @@ describe('checkTitles', () => {
 		const byId = new Map(rows.map((r) => [r.itemId, r]));
 		expect([byId.get(1001)?.name, byId.get(1001)?.watchableOn]).toEqual(['The Long Light', [8]]);
 		expect([byId.get(2001)?.name, byId.get(2001)?.latestAired]).toEqual(['Harbour Lights', '3x2']);
-		expect(byId.get(5001)?.checkedAt).toBeNull();
 	});
 
 	it('leaves seen films alone', async () => {

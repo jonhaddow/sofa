@@ -4,4 +4,3 @@ VAPID_PRIVATE_KEY=
 # Optional: with tokens, local development uses the real APIs instead of made-up titles.
 TMDB_TOKEN=
 OMDB_KEY=
-HARDCOVER_TOKEN=

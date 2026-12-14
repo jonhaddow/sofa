@@ -1,10 +1,10 @@
 import { today } from '#lib/dates.ts';
 import { apis } from '#lib/server/apis.ts';
 import { episodeActions } from '#lib/server/episode-actions.ts';
-import { bookStatusOf, isItemDone, listItems, nextOut, userLists } from '#lib/server/lists.ts';
+import { isItemDone, listItems, nextOut, userLists } from '#lib/server/lists.ts';
 import { services } from '#lib/server/watchlist.ts';
 import { watchlistActions } from '#lib/server/watchlist-actions.ts';
-import { episodeCode, MEDIA_KINDS } from '#lib/titles.ts';
+import { episodeCode, KINDS } from '#lib/titles.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The list last opened, so Home reopens on it. */
@@ -19,7 +19,7 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 	// Resolve which list is active: explicit ?listId, else ?kind (e.g. from /services),
 	// else last-opened cookie, else first visible list.
 	const askedId = Number(param('listId')) || null;
-	const askedKind = MEDIA_KINDS.find((k) => k === param('kind'));
+	const askedKind = KINDS.find((k) => k === param('kind'));
 	const cookieId = Number(cookies.get(LIST_COOKIE)) || null;
 	const activeList =
 		(askedId ? lists.find((l) => l.id === askedId) : null) ??
@@ -37,13 +37,12 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 			lists: [] as {
 				id: number;
 				name: string;
-				kind: (typeof MEDIA_KINDS)[number];
+				kind: (typeof KINDS)[number];
 				shared: boolean;
 			}[],
 			activeList: null,
 			seen,
 			upNext: [],
-			reading: [],
 			mine: false,
 			rent: false,
 			genre: null,
@@ -58,11 +57,10 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 
 	const all = await listItems(locals.db, activeList.id);
 	const kind = activeList.kind;
-	const isVideo = kind === 'movie' || kind === 'tv';
-	const mine = isVideo && !seen && param('mine') === '1';
+	const mine = !seen && param('mine') === '1';
 	const rent = kind === 'movie' && !seen && param('rent') === '1';
 	const genre = seen ? null : param('genre');
-	const onId = isVideo ? Number(param('on')) || null : null;
+	const onId = Number(param('on')) || null;
 	const on = onId
 		? (ours.find((s) => s.id === onId) ??
 			(await (await apis()).tmdb.services()).find((s) => s.id === onId) ??
@@ -96,24 +94,7 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 					}))
 			: [];
 
-	const reading =
-		kind === 'book' && !seen
-			? rows
-					.filter((r) => bookStatusOf(r) === 'reading')
-					.sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))
-					.map((r) => ({
-						id: r.itemId,
-						name: r.name,
-						author: r.subtitle,
-						poster: r.poster
-					}))
-			: [];
-
-	// For books on Want to read, currently-reading books live in the pinned Reading card.
-	const gridSource =
-		kind === 'book' && !seen ? rows.filter((r) => bookStatusOf(r) === 'want') : rows;
-
-	const items = gridSource
+	const items = rows
 		.filter(
 			(r) =>
 				(!mine || r.watchableOn.some((id) => ourIds.has(id))) &&
@@ -129,7 +110,7 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 			poster: r.poster,
 			rating: r.rating,
 			finishedAt: seen ? (r.seenAt ?? r.watchedAt) : null,
-			on: isVideo ? ours.filter((s) => r.watchableOn.includes(s.id)) : [],
+			on: ours.filter((s) => r.watchableOn.includes(s.id)),
 			next:
 				kind === 'tv' && !seen && r.nextSeason && r.nextEpisode
 					? episodeCode({ season: r.nextSeason, number: r.nextEpisode })
@@ -151,7 +132,6 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 		},
 		seen,
 		upNext,
-		reading,
 		mine,
 		rent,
 		genre,

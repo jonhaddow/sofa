@@ -2,7 +2,6 @@
 	import { enhance } from '$app/forms';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { navigating, page } from '$app/state';
-	import { bookPath } from '#lib/books.ts';
 	import Poster from '#lib/components/Poster.svelte';
 	import Sheet from '#lib/components/Sheet.svelte';
 	import { stayShowing } from '#lib/forms.ts';
@@ -46,8 +45,7 @@
 	const kindTabs: { key: SearchKind; label: string }[] = [
 		{ key: 'all', label: 'Films & TV' },
 		{ key: 'movie', label: 'Films' },
-		{ key: 'tv', label: 'TV' },
-		{ key: 'book', label: 'Books' }
+		{ key: 'tv', label: 'TV' }
 	];
 
 	function searchUrl(q: string, kind: SearchKind) {
@@ -80,19 +78,15 @@
 
 	function resultHref(t: SearchResult) {
 		const listId = t.listIds[0] ?? data.listsByKind[t.kind][0]?.id;
-		return t.kind === 'book'
-			? bookPath(t.id, listId)
-			: `${titlePath({ kind: t.kind, id: t.id })}${listId ? `?list=${listId}` : ''}`;
+		return `${titlePath({ kind: t.kind, id: t.id })}${listId ? `?list=${listId}` : ''}`;
 	}
 
 	const placeholder = $derived(
-		data.kind === 'book'
-			? 'Search books or authors'
-			: data.kind === 'movie'
-				? 'Search films'
-				: data.kind === 'tv'
-					? 'Search TV shows'
-					: 'Search films and TV shows'
+		data.kind === 'movie'
+			? 'Search films'
+			: data.kind === 'tv'
+				? 'Search TV shows'
+				: 'Search films and TV shows'
 	);
 
 	const hasAnyListForTab = $derived(
@@ -150,17 +144,13 @@
 		</p>
 	{/if}
 
-	{#if data.unconfigured}
-		<p class="error">Book search needs a Hardcover API token (HARDCOVER_TOKEN).</p>
-	{:else if data.failed}
+	{#if data.failed}
 		<p class="error">Search isn’t working right now. Please try again in a moment.</p>
 	{:else if data.q && !data.results.length}
 		<p class="muted">Nothing found for “{data.q}”.</p>
 	{:else if !data.q && !text.trim()}
 		<p class="muted prompt">
-			{#if data.kind === 'book'}
-				Type a book title or author to search Hardcover.
-			{:else if data.kind === 'movie'}
+			{#if data.kind === 'movie'}
 				Type a film title to search TMDB.
 			{:else if data.kind === 'tv'}
 				Type a TV show title to search TMDB.
@@ -184,11 +174,7 @@
 						<Poster path={t.poster} name={t.name} width="w92" />
 						<span class="text">
 							<strong>{t.name}</strong>
-							<span class="muted">
-								{[t.subtitle, t.rating != null ? `★ ${t.rating.toFixed(1)}` : null]
-									.filter(Boolean)
-									.join(' · ') || MEDIA_LABELS[t.kind]}
-							</span>
+							<span class="muted">{t.subtitle ?? MEDIA_LABELS[t.kind]}</span>
 						</span>
 					</a>
 					{#if singleList}

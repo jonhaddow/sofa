@@ -11,7 +11,7 @@
 <main class="login">
 	<p class="on-air" aria-hidden="true">On tonight</p>
 	<h1>Sofa</h1>
-	<p class="tagline">What to watch and read next.</p>
+	<p class="tagline">What to watch next.</p>
 
 	{#if data.error}<p class="error" role="alert">{data.error}</p>{/if}
 
