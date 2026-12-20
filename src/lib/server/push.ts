@@ -1,5 +1,5 @@
 import { buildPushPayload } from '@block65/webcrypto-web-push';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { pushSubscription } from './db/schema.ts';
 import type { DB } from './db/index.ts';
 
@@ -20,7 +20,6 @@ export type SubscriptionInput = { endpoint: string; keys: { p256dh: string; auth
 const PUSH_HOSTS = [
 	/\.push\.apple\.com$/,
 	/^fcm\.googleapis\.com$/,
-	/\.googleapis\.com$/,
 	/\.push\.services\.mozilla\.com$/,
 	/\.notify\.windows\.com$/
 ];
@@ -55,8 +54,12 @@ export async function saveSubscription(db: DB, userId: number, s: SubscriptionIn
 		.onConflictDoUpdate({ target: pushSubscription.endpoint, set: row });
 }
 
-export async function removeSubscription(db: DB, endpoint: string) {
-	await db.delete(pushSubscription).where(eq(pushSubscription.endpoint, endpoint));
+export async function removeSubscription(db: DB, endpoint: string, userId?: number) {
+	const where =
+		userId === undefined
+			? eq(pushSubscription.endpoint, endpoint)
+			: and(eq(pushSubscription.endpoint, endpoint), eq(pushSubscription.userId, userId));
+	await db.delete(pushSubscription).where(where);
 }
 
 export type PushConfig = {
@@ -88,15 +91,19 @@ export async function notify(db: DB, cfg: PushConfig, payload: PushPayload, user
 					{ endpoint: s.endpoint, expirationTime: null, keys: { p256dh: s.p256dh, auth: s.auth } },
 					{ subject: cfg.subject, publicKey: cfg.publicKey, privateKey: cfg.privateKey }
 				);
-				const res = await fetcher(s.endpoint, req);
+				const res = await fetcher(s.endpoint, {
+					...req,
+					redirect: 'error',
+					signal: AbortSignal.timeout(10_000)
+				});
 				if (res.status === 404 || res.status === 410) {
 					await removeSubscription(db, s.endpoint);
 					return 'expired' as const;
 				}
-				if (!res.ok) console.error('Push failed', res.status, await res.text().catch(() => ''));
+				if (!res.ok) console.error('Push failed', res.status);
 				return res.ok ? ('sent' as const) : ('failed' as const);
 			} catch (e) {
-				console.error('Push failed', e);
+				console.error('Push failed', e instanceof Error ? e.name : 'unknown');
 				return 'failed' as const;
 			}
 		})

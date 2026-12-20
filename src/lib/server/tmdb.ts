@@ -146,7 +146,7 @@ export function toProviders(raw: RawProviders | undefined): Providers {
 	const taken = new Set<number>();
 	const unseen = (list: Provider[]) => list.filter((p) => !taken.has(p.id) && taken.add(p.id));
 	return {
-		link: raw?.link ?? null,
+		link: raw?.link && /^https?:\/\//i.test(raw.link) ? raw.link : null,
 		stream: unseen(merge(raw?.flatrate)),
 		free: unseen(merge(raw?.free, raw?.ads)),
 		buy: unseen(merge(raw?.rent, raw?.buy))
