@@ -1,12 +1,6 @@
 <script lang="ts">
 	import type { LayoutProps } from './$types';
-	import {
-		afterNavigate,
-		beforeNavigate,
-		invalidateAll,
-		onNavigate,
-		snapshot
-	} from '$app/navigation';
+	import { afterNavigate, beforeNavigate, refreshAll, onNavigate, snapshot } from '$app/navigation';
 	import { navigating, page, updated } from '$app/state';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	// Served with the app (not Google Fonts): no extra connections before text shows.
@@ -71,13 +65,14 @@
 		if (updated.current && !willUnload && to?.url) location.href = to.url.href;
 	});
 
-	// Coming back to the app from the background: if a new version was deployed
-	// meanwhile, load it straight away; otherwise reload the page's data, so it isn't
-	// left showing what it had when the app was last open.
-	async function onVisible() {
+	// Coming back to the app from the background: check for a new deploy and reload
+	// the page's data in parallel so fresh numbers don't wait on the version check.
+	function onVisible() {
 		if (document.visibilityState !== 'visible') return;
-		if (await updated.check()) location.reload();
-		else if (data.user) void invalidateAll();
+		if (data.user) void refreshAll();
+		void updated.check().then((changed) => {
+			if (changed) location.reload();
+		});
 	}
 
 	// Pages crossfade into each other (app.css), where the browser can. The tabs stay put.
