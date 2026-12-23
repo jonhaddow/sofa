@@ -5,71 +5,8 @@
     {
       "idx": 0,
       "version": "6",
-      "when": 1793821227221,
+      "when": 1798041366013,
       "tag": "0000_init",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "6",
-      "when": 1793826084492,
-      "tag": "0001_watchlist",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "6",
-      "when": 1793827523695,
-      "tag": "0002_episodes",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "6",
-      "when": 1793854790826,
-      "tag": "0003_alerts",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "6",
-      "when": 1793858071390,
-      "tag": "0004_seen",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "6",
-      "when": 1793948304917,
-      "tag": "0005_to_rent",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "6",
-      "when": 1793954239076,
-      "tag": "0006_genres",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "6",
-      "when": 1796969713640,
-      "tag": "0007_lists",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "6",
-      "when": 1797191911432,
-      "tag": "0008_married_thaddeus_ross",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "6",
-      "when": 1797230810879,
-      "tag": "0009_drop_books",
       "breakpoints": true
     }
   ]

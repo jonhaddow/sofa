@@ -1,1 +1,0 @@
-ALTER TABLE `watchlist` ADD `genres` text DEFAULT '[]' NOT NULL;

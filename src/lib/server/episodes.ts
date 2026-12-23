@@ -48,7 +48,7 @@ async function tick(
 ) {
 	if (!episodes.length) return;
 	await db.run(sql`
-		INSERT INTO list_episode_watch (list_id, show_id, season, episode, watched_by, watched_at)
+		INSERT INTO sofa_list_episode_watch (list_id, show_id, season, episode, watched_by, watched_at)
 		SELECT ${listId}, ${showId}, json_extract(value, '$.season'), json_extract(value, '$.episode'), ${userId}, ${at}
 		FROM json_each(${JSON.stringify(episodes)})
 		WHERE true -- SQLite needs it before ON CONFLICT in an INSERT … SELECT
