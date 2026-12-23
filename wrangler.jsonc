@@ -31,11 +31,12 @@
 	"preview_urls": false,
 	"d1_databases": [
 		{
-			// Created with --jurisdiction eu, so the data stays in the EU.
+			// Shared EU household database; tables and migrations are prefixed with sofa_.
 			"binding": "DB",
-			"database_name": "telly",
-			"database_id": "29e2bae3-f5c8-4d68-9154-7770933e64ab",
-			"migrations_dir": "drizzle"
+			"database_name": "household",
+			"database_id": "6724b5a2-ca6d-4e95-b211-0b81319419d5",
+			"migrations_dir": "drizzle",
+			"migrations_table": "d1_migrations_sofa"
 		}
 	]
 }

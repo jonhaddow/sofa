@@ -4,7 +4,7 @@ import { KINDS } from '../../titles.ts';
 // Days are UK dates as YYYY-MM-DD text; times are ISO timestamps.
 
 /** People who can sign in (Google accounts). */
-export const user = sqliteTable('user', {
+export const user = sqliteTable('sofa_user', {
 	id: integer('id').primaryKey({ autoIncrement: true }),
 	email: text('email').notNull().unique(),
 	name: text('name').notNull()
@@ -14,7 +14,7 @@ export type User = typeof user.$inferSelect;
 
 /** Signed-in sessions. The id is the SHA-256 of the cookie's token, never the token itself. */
 export const session = sqliteTable(
-	'session',
+	'sofa_session',
 	{
 		id: text('id').primaryKey(),
 		userId: integer('user_id')
@@ -22,11 +22,11 @@ export const session = sqliteTable(
 			.references(() => user.id, { onDelete: 'cascade' }),
 		expiresAt: text('expires_at').notNull()
 	},
-	(t) => [index('session_user_idx').on(t.userId)]
+	(t) => [index('sofa_session_user_idx').on(t.userId)]
 );
 
 /** Devices that asked for push notifications (one row per browser/phone). */
-export const pushSubscription = sqliteTable('push_subscription', {
+export const pushSubscription = sqliteTable('sofa_push_subscription', {
 	endpoint: text('endpoint').primaryKey(),
 	p256dh: text('p256dh').notNull(),
 	auth: text('auth').notNull(),
@@ -41,7 +41,7 @@ export const pushSubscription = sqliteTable('push_subscription', {
  * week, so a title's page doesn't use one of the free key's 1,000 daily lookups
  * each time it opens.
  */
-export const rating = sqliteTable('rating', {
+export const rating = sqliteTable('sofa_rating', {
 	imdbId: text('imdb_id').primaryKey(),
 	/** Out of 10, e.g. 8.7. */
 	imdb: real('imdb'),
@@ -56,7 +56,7 @@ export const rating = sqliteTable('rating', {
 export type Rating = typeof rating.$inferSelect;
 
 /** The streaming services the household has (TMDB's provider ids). */
-export const service = sqliteTable('service', {
+export const service = sqliteTable('sofa_service', {
 	providerId: integer('provider_id').primaryKey(),
 	name: text('name').notNull(),
 	logo: text('logo'),
@@ -70,7 +70,7 @@ export const service = sqliteTable('service', {
  * whenever the title's page opens.
  */
 export const watchlist = sqliteTable(
-	'watchlist',
+	'sofa_watchlist',
 	{
 		kind: text('kind', { enum: KINDS }).notNull(),
 		tmdbId: integer('tmdb_id').notNull(),
@@ -102,14 +102,17 @@ export const watchlist = sqliteTable(
 		/** Shows: the latest episode out when last checked ("3x4"), to spot new ones. */
 		latestAired: text('latest_aired')
 	},
-	(t) => [primaryKey({ columns: [t.kind, t.tmdbId] }), index('watchlist_added_idx').on(t.addedAt)]
+	(t) => [
+		primaryKey({ columns: [t.kind, t.tmdbId] }),
+		index('sofa_watchlist_added_idx').on(t.addedAt)
+	]
 );
 
 export type WatchlistRow = typeof watchlist.$inferSelect;
 
 /** Legacy shared episode table (kept for zero-downtime deploy; replaced by list_episode_watch). */
 export const episodeWatch = sqliteTable(
-	'episode_watch',
+	'sofa_episode_watch',
 	{
 		showId: integer('show_id').notNull(),
 		season: integer('season').notNull(),
@@ -125,7 +128,7 @@ export const episodeWatch = sqliteTable(
  * shared with the whole household (ownerId = null) or private to one user.
  */
 export const mediaList = sqliteTable(
-	'media_list',
+	'sofa_media_list',
 	{
 		id: integer('id').primaryKey({ autoIncrement: true }),
 		name: text('name').notNull(),
@@ -135,7 +138,7 @@ export const mediaList = sqliteTable(
 		sortOrder: integer('sort_order').notNull().default(0),
 		createdAt: text('created_at').notNull()
 	},
-	(t) => [index('media_list_owner_idx').on(t.ownerId, t.sortOrder)]
+	(t) => [index('sofa_media_list_owner_idx').on(t.ownerId, t.sortOrder)]
 );
 
 export type MediaList = typeof mediaList.$inferSelect;
@@ -145,7 +148,7 @@ export type MediaList = typeof mediaList.$inferSelect;
  * without calling external APIs.
  */
 export const listItem = sqliteTable(
-	'list_item',
+	'sofa_list_item',
 	{
 		listId: integer('list_id')
 			.notNull()
@@ -187,7 +190,7 @@ export const listItem = sqliteTable(
 	},
 	(t) => [
 		primaryKey({ columns: [t.listId, t.itemId] }),
-		index('list_item_added_idx').on(t.listId, t.addedAt)
+		index('sofa_list_item_added_idx').on(t.listId, t.addedAt)
 	]
 );
 
@@ -195,7 +198,7 @@ export type ListItemRow = typeof listItem.$inferSelect;
 
 /** Episodes watched for a show, scoped to a specific TV list. */
 export const listEpisodeWatch = sqliteTable(
-	'list_episode_watch',
+	'sofa_list_episode_watch',
 	{
 		listId: integer('list_id')
 			.notNull()

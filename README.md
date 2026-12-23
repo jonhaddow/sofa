@@ -21,7 +21,7 @@ Create shared or private lists for films or TV shows. Lists show where each titl
 npm install
 cp .dev.vars.example .dev.vars
 npm run db:migrate:local
-npx wrangler d1 execute telly --local --command "INSERT INTO user (email, name) VALUES ('you@example.com', 'You')"
+npx wrangler d1 execute household --local --command "INSERT INTO sofa_user (email, name) VALUES ('you@example.com', 'You')"
 npm run dev    # the login page has a dev-only sign-in button
 ```
 
