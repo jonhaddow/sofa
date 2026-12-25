@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { listItem, user } from './db/schema.ts';
 import {
@@ -72,5 +73,24 @@ describe('tracking', () => {
 		expect((await watchAll(db, 1, api, show, 1))?.number).toBe(show.latest!.number + 1);
 		expect(await watchedEpisodes(db, 1, 2001)).toHaveLength(aired.length);
 		expect((await db.select().from(listItem))[0].watchedAt).not.toBeNull();
+	});
+
+	it('skips no-op writes in updateProgress when next episode is unchanged', async () => {
+		const db = await testDb();
+		await db.insert(user).values({ email: 'a@example.com', name: 'A' });
+		const show = (await api.title('tv', 2001))!;
+		await setWatched(db, 1, 2001, 1, [1], true, 1);
+		await updateProgress(db, 1, api, show, { tickedBy: 1 });
+
+		await db.run(sql`CREATE TEMP TABLE _progress_writes (n INTEGER)`);
+		await db.run(
+			sql`CREATE TEMP TRIGGER _count_progress_writes AFTER UPDATE ON sofa_list_item BEGIN INSERT INTO _progress_writes VALUES (1); END`
+		);
+
+		await updateProgress(db, 1, api, show);
+		const [{ count }] = await db.all<{ count: number }>(
+			sql`SELECT COUNT(*) AS count FROM _progress_writes`
+		);
+		expect(count).toBe(0);
 	});
 });
