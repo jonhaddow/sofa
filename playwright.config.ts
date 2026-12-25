@@ -6,7 +6,7 @@ import { defineConfig, devices } from '@playwright/test';
 // they share that database.
 // Not 5180–5184 or 5186: other apps use those, and sessions run them at once.
 // E2E_PORT: another port, when a parallel checkout already has 5185.
-const PORT = Number(process.env.E2E_PORT ?? 5185);
+const PORT = Number(process.env.E2E_PORT || 5185);
 
 export default defineConfig({
 	testDir: 'e2e',

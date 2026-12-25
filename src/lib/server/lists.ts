@@ -216,6 +216,15 @@ export async function refreshListedTitle(db: DB, t: Title) {
 		.where(and(eq(mediaList.kind, t.kind), eq(listItem.itemId, t.id)));
 	if (!existing.length) return [];
 	const copy = listedCopy(t);
+	const same = (r: ListItemRow) =>
+		r.name === copy.name &&
+		r.subtitle === copy.years &&
+		r.poster === copy.poster &&
+		r.toRent === copy.toRent &&
+		JSON.stringify(r.watchableOn) === JSON.stringify(copy.watchableOn) &&
+		JSON.stringify(r.genres) === JSON.stringify(copy.genres);
+	const staleIds = existing.filter(({ row }) => !same(row)).map(({ row }) => row.listId);
+	if (!staleIds.length) return existing.map(({ row }) => row);
 	const updated = await db
 		.update(listItem)
 		.set({
@@ -228,10 +237,7 @@ export async function refreshListedTitle(db: DB, t: Title) {
 		})
 		.where(
 			and(
-				inArray(
-					listItem.listId,
-					existing.map(({ row }) => row.listId)
-				),
+				inArray(listItem.listId, staleIds),
 				eq(listItem.itemId, t.id),
 				or(
 					ne(listItem.name, copy.name),
