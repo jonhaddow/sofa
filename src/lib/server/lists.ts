@@ -1,5 +1,5 @@
 // Custom lists (shared household or private per user) and their items.
-import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { KINDS, listedCopy, type Kind, type Title } from '../titles.ts';
 import type { DB } from './db/index.ts';
 import { listItem, mediaList, type ListItemRow, type MediaList } from './db/schema.ts';
@@ -209,13 +209,23 @@ export async function setFilmSeen(
 
 /** Keeps a listed film/show's TMDB copy current across every list it appears in. */
 export async function refreshListedTitle(db: DB, t: Title) {
-	const lists = await db
-		.select({ id: mediaList.id })
-		.from(mediaList)
-		.where(eq(mediaList.kind, t.kind));
-	if (!lists.length) return [];
+	const existing = await db
+		.select({ row: listItem })
+		.from(listItem)
+		.innerJoin(mediaList, eq(listItem.listId, mediaList.id))
+		.where(and(eq(mediaList.kind, t.kind), eq(listItem.itemId, t.id)));
+	if (!existing.length) return [];
 	const copy = listedCopy(t);
-	return db
+	const same = (r: ListItemRow) =>
+		r.name === copy.name &&
+		r.subtitle === copy.years &&
+		r.poster === copy.poster &&
+		r.toRent === copy.toRent &&
+		JSON.stringify(r.watchableOn) === JSON.stringify(copy.watchableOn) &&
+		JSON.stringify(r.genres) === JSON.stringify(copy.genres);
+	const staleIds = existing.filter(({ row }) => !same(row)).map(({ row }) => row.listId);
+	if (!staleIds.length) return existing.map(({ row }) => row);
+	const updated = await db
 		.update(listItem)
 		.set({
 			name: copy.name,
@@ -227,14 +237,22 @@ export async function refreshListedTitle(db: DB, t: Title) {
 		})
 		.where(
 			and(
-				inArray(
-					listItem.listId,
-					lists.map((l) => l.id)
-				),
-				eq(listItem.itemId, t.id)
+				inArray(listItem.listId, staleIds),
+				eq(listItem.itemId, t.id),
+				or(
+					ne(listItem.name, copy.name),
+					sql`${listItem.subtitle} IS NOT ${copy.years}`,
+					sql`${listItem.poster} IS NOT ${copy.poster}`,
+					ne(listItem.watchableOn, copy.watchableOn),
+					ne(listItem.toRent, copy.toRent),
+					ne(listItem.genres, copy.genres)
+				)
 			)
 		)
 		.returning();
+	if (!updated.length) return existing.map(({ row }) => row);
+	const byList = new Map(updated.map((r) => [r.listId, r]));
+	return existing.map(({ row }) => byList.get(row.listId) ?? row);
 }
 
 /** Updates the stored rating for a film/show across every list of its kind. */

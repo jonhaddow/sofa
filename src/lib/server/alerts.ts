@@ -14,7 +14,7 @@ import {
 } from '../titles.ts';
 import type { DB } from './db/index.ts';
 import { listItem, mediaList, type ListItemRow } from './db/schema.ts';
-import { updateProgress } from './episodes.ts';
+import { computeProgress } from './episodes.ts';
 import type { PushPayload } from './push.ts';
 import type { Tmdb } from './tmdb.ts';
 import { services } from './watchlist.ts';
@@ -140,11 +140,15 @@ export async function checkTitles(
 				console.error('Check', videoKind, row.itemId, e);
 				return null;
 			});
-			if (t && videoKind === 'tv' && row.watchedAt) {
-				await updateProgress(db, row.listId, tmdb, t).catch((e: unknown) =>
-					console.error('Progress', row.itemId, e)
-				);
-			}
+			const progress =
+				t && videoKind === 'tv' && row.watchedAt
+					? await computeProgress(db, row.listId, tmdb, t)
+							.then((p) => p.fields)
+							.catch((e: unknown) => {
+								console.error('Progress', row.itemId, e);
+								return null;
+							})
+					: null;
 			const copy = t ? listedCopy(t) : null;
 			await db
 				.update(listItem)
@@ -158,7 +162,8 @@ export async function checkTitles(
 						toRent: copy.toRent,
 						genres: copy.genres,
 						latestAired: airedKey(t!)
-					})
+					}),
+					...progress
 				})
 				.where(and(eq(listItem.listId, row.listId), eq(listItem.itemId, row.itemId)));
 			return t ? news(row, t, ours, today).map((payload) => ({ ownerId, payload })) : [];

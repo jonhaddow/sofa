@@ -1,6 +1,6 @@
 // Episode tracking, scoped to a specific TV list: a show in Together · TV and a
 // personal TV list tracks watched episodes independently.
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import type { Season, Title } from '../titles.ts';
 import type { DB } from './db/index.ts';
 import { listEpisodeWatch, listItem } from './db/schema.ts';
@@ -111,12 +111,8 @@ export async function watchAll(
 	return updateProgress(db, listId, tmdb, show, { tickedBy: userId, now, rating });
 }
 
-/**
- * Works out a show's next episode in one list and copies it to its list_item row.
- * `tickedBy`: someone just ticked an episode, so the show goes on the list if it
- * isn't there and Up next puts it first.
- */
-export async function updateProgress(
+/** Computes a show's next episode and the list_item progress fields to store. */
+export async function computeProgress(
 	db: DB,
 	listId: number,
 	tmdb: Tmdb,
@@ -132,19 +128,54 @@ export async function updateProgress(
 	const episode = next
 		? ((await tmdb.season(show.id, next.season))?.find((e) => e.number === next.episode) ?? null)
 		: null;
-	if (tickedBy !== undefined) await addTitleToList(db, listId, show, tickedBy, now, rating);
 	const watchedAt = tickedBy !== undefined ? now.toISOString() : watched.length ? undefined : null;
+	const fields = {
+		nextSeason: episode?.season ?? null,
+		nextEpisode: episode?.number ?? null,
+		nextName: episode?.name ?? null,
+		nextAirDate: episode?.airDate ?? null,
+		nextStill: episode?.still ?? null,
+		...(watchedAt !== undefined && { watchedAt }),
+		...(rating != null && { rating })
+	};
+	return { episode, fields };
+}
+
+/**
+ * Works out a show's next episode in one list and copies it to its list_item row.
+ * `tickedBy`: someone just ticked an episode, so the show goes on the list if it
+ * isn't there and Up next puts it first.
+ */
+export async function updateProgress(
+	db: DB,
+	listId: number,
+	tmdb: Tmdb,
+	show: Title,
+	options: { tickedBy?: number; now?: Date; rating?: number | null } = {}
+) {
+	const { episode, fields } = await computeProgress(db, listId, tmdb, show, options);
+	if (options.tickedBy !== undefined) {
+		await addTitleToList(db, listId, show, options.tickedBy, options.now, options.rating);
+	}
 	await db
 		.update(listItem)
-		.set({
-			nextSeason: episode?.season ?? null,
-			nextEpisode: episode?.number ?? null,
-			nextName: episode?.name ?? null,
-			nextAirDate: episode?.airDate ?? null,
-			nextStill: episode?.still ?? null,
-			...(watchedAt !== undefined && { watchedAt }),
-			...(rating != null && { rating })
-		})
-		.where(and(eq(listItem.listId, listId), eq(listItem.itemId, show.id)));
+		.set(fields)
+		.where(
+			and(
+				eq(listItem.listId, listId),
+				eq(listItem.itemId, show.id),
+				or(
+					sql`${listItem.nextSeason} IS NOT ${fields.nextSeason}`,
+					sql`${listItem.nextEpisode} IS NOT ${fields.nextEpisode}`,
+					sql`${listItem.nextName} IS NOT ${fields.nextName}`,
+					sql`${listItem.nextAirDate} IS NOT ${fields.nextAirDate}`,
+					sql`${listItem.nextStill} IS NOT ${fields.nextStill}`,
+					...(fields.watchedAt !== undefined
+						? [sql`${listItem.watchedAt} IS NOT ${fields.watchedAt}`]
+						: []),
+					...(fields.rating !== undefined ? [sql`${listItem.rating} IS NOT ${fields.rating}`] : [])
+				)
+			)
+		);
 	return episode;
 }

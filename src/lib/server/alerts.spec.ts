@@ -1,9 +1,11 @@
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import type { Title } from '../titles.ts';
 import { checkTitles, combine, news } from './alerts.ts';
 import { listItem, user, type ListItemRow } from './db/schema.ts';
+import { setWatched } from './episodes.ts';
 import { fakeFetch } from './fake-apis.ts';
-import { createList } from './lists.ts';
+import { addTitleToList, createList } from './lists.ts';
 import { testDb } from './test-db.ts';
 import { tmdb } from './tmdb.ts';
 import { setServices } from './watchlist.ts';
@@ -152,5 +154,34 @@ describe('checkTitles', () => {
 			[1001, false],
 			[1002, true]
 		]);
+	});
+
+	it('writes a watched TV show row only once per check', async () => {
+		const db = await testDb();
+		await db.insert(user).values({ email: 'a@example.com', name: 'A' });
+		const showTitle = (await api.title('tv', 2001))!;
+		await addTitleToList(db, 1, showTitle, 1);
+		await setWatched(db, 1, 2001, 1, [1], true, 1);
+		await db
+			.update(listItem)
+			.set({ watchedAt: '2026-11-01T10:00:00Z' })
+			.where(sql`${listItem.listId} = 1 AND ${listItem.itemId} = 2001`);
+
+		await db.run(sql`CREATE TEMP TABLE _alert_writes (n INTEGER)`);
+		await db.run(
+			sql`CREATE TEMP TRIGGER _count_alert_writes AFTER UPDATE ON sofa_list_item BEGIN INSERT INTO _alert_writes VALUES (1); END`
+		);
+
+		await checkTitles(db, api, TODAY);
+
+		const [{ count }] = await db.all<{ count: number }>(
+			sql`SELECT COUNT(*) AS count FROM _alert_writes`
+		);
+		expect(count).toBe(1);
+
+		const [row] = await db.select().from(listItem);
+		expect(row.checkedAt).not.toBeNull();
+		expect(row.latestAired).toBe('3x2');
+		expect([row.nextSeason, row.nextEpisode]).toEqual([1, 2]);
 	});
 });
