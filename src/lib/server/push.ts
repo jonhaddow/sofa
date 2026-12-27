@@ -93,7 +93,7 @@ export async function notify(db: DB, cfg: PushConfig, payload: PushPayload, user
 				);
 				const res = await fetcher(s.endpoint, {
 					...req,
-					redirect: 'error',
+					redirect: 'manual',
 					signal: AbortSignal.timeout(10_000)
 				});
 				if (res.status === 404 || res.status === 410) {
@@ -103,7 +103,7 @@ export async function notify(db: DB, cfg: PushConfig, payload: PushPayload, user
 				if (!res.ok) console.error('Push failed', res.status);
 				return res.ok ? ('sent' as const) : ('failed' as const);
 			} catch (e) {
-				console.error('Push failed', e instanceof Error ? e.name : 'unknown');
+				console.error('Push failed', e instanceof Error ? `${e.name}: ${e.message}` : 'unknown');
 				return 'failed' as const;
 			}
 		})
